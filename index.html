@@ -989,6 +989,18 @@
             renderMovieGrid(state.currentResults, document.getElementById('movie-grid'));
             renderSeenSimpleList();
         }
+
+        /******************************************************************
+         * 8. RANDOM DICE ROLL (4-FILM SHOWDOWN) & INSTANT CSV IMPORTER
+         ******************************************************************/
+        async function processImport() {
+            const fileInput = document.getElementById('csv-file-input');
+            const textInput = document.getElementById('manual-titles-input').value.trim();
+            const progressLabel = document.getElementById('import-progress');
+            const btn = document.getElementById('btn-start-import');
+
+            let titlesToSync = [];
+
             // 1. Parse CSV if uploaded (Reads Column B / index 1 for Title, Column A for Date, Column C for Year)
             if (fileInput.files.length > 0) {
                 const fileText = await fileInput.files[0].text();
@@ -1053,6 +1065,12 @@
             refreshActiveViews();
             showBanner(`Instantly imported ${importedCount} films (${state.seenMovies.length} total in Seen Log)!`);
         }
+
+        function pickRandomWinner() {
+            if (!state.currentResults || state.currentResults.length === 0) {
+                showBanner("No tapes on the shelf to roll! Try scanning first.");
+                return;
+            }
             const shuffled = [...state.currentResults].sort(() => Math.random() - 0.5);
             const fourPicks = shuffled.slice(0, 4);
             openWinnerModal(fourPicks);
@@ -1132,155 +1150,11 @@
         }
 
         /******************************************************************
-         * 9. LETTERBOXD CSV & MANUAL TITLE IMPORTER
+         * 9. MODAL & BACKUP HELPERS
          ******************************************************************/
         function toggleImportModal() {
             document.getElementById('import-modal').classList.toggle('hidden');
             document.getElementById('import-progress').innerText = "";
-        }
-
-        async function processImport() {
-            const fileInput = document.getElementById('csv-file-input');
-            const textInput = document.getElementById('manual-titles-input').value.trim();
-            const progressLabel = document.getElementById('import-progress');
-            const btn = document.getElementById('btn-start-import');
-
-            let titlesToSync = [];
-
-            // 1. Parse CSV if uploaded
-            if (fileInput.files.length > 0) {
-                const fileText = await fileInput.files[0].text();
-                const lines = fileText.split(/\r?\n/);
-                // Letterboxd watched.csv format: Date,Name,Year,Letterboxd URI
-                for (let i = 1; i < lines.length; i++) {
-                    if (!lines[i].trim()) continue;
-                    const cols = lines[i].split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/);
-                    if (cols && cols.length >= 2) {
-                        const watchedDate = cols[0].replace(/^"|"$/g, '').trim();
-                        const title = cols[1].replace(/^"|"$/g, '').trim();
-                        const year = cols[2] ? cols[2].replace(/^"|"$/g, '').trim() : '';
-                        if (title) titlesToSync.push({ title, year, watchedDate });
-                    }
-                }
-            }
-
-            // 2. Parse Manual Textarea lines
-            if (textInput) {
-                textInput.split(/\r?\n/).forEach(line => {
-                    if (line.trim()) titlesToSync.push({ title: line.trim(), year: '', watchedDate: '' });
-                });
-            }
-
-            if (titlesToSync.length === 0) {
-                progressLabel.innerText = "Please select a CSV file or paste at least one title.";
-                return;
-            }
-
-            btn.disabled = true;
-            btn.innerText = "SYNCING...";
-            let importedCount = 0;
-            const existingIds = new Set(state.seenMovies.map(m => m.id));
-            const existingTitleKeys = new Set(
-                state.seenMovies.map(m => `${m.title.toLowerCase().trim()}|${m.release_date ? m.release_date.split('-')[0] : ''}`)
-            );
-
-            // Filter out items already in local database before making API calls
-            const pending = titlesToSync.filter(item => {
-                const keyWithYear = `${item.title.toLowerCase().trim()}|${item.year}`;
-                const keyNoYear = `${item.title.toLowerCase().trim()}|`;
-                return !existingTitleKeys.has(keyWithYear) && !existingTitleKeys.has(keyNoYear);
-            });
-
-            if (pending.length === 0) {
-                btn.disabled = false;
-                btn.innerText = "SYNC TO DATABASE";
-                toggleImportModal();
-                showBanner("All titles from your file are already in your Seen Log!");
-                return;
-            }
-
-            // Process entire list in rate-limit safe batches of 8 with retry & CSV fallback
-            const CHUNK_SIZE = 8;
-            const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-
-            for (let i = 0; i < pending.length; i += CHUNK_SIZE) {
-                const chunk = pending.slice(i, i + CHUNK_SIZE);
-                progressLabel.innerText = `Syncing ${Math.min(i + CHUNK_SIZE, pending.length)} of ${pending.length} new films...`;
-
-                await Promise.all(chunk.map(async (item) => {
-                    let matched = false;
-                    for (let attempt = 0; attempt < 2 && !matched; attempt++) {
-                        try {
-                            let queryUrl = `https://api.themoviedb.org/3/search/movie?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(item.title)}`;
-                            if (item.year) queryUrl += `&year=${item.year}`;
-
-                            const res = await fetch(queryUrl);
-                            if (res.status === 429) {
-                                await sleep(1500);
-                                continue;
-                            }
-                            if (res.ok) {
-                                const data = await res.json();
-                                if (data.results && data.results.length > 0) {
-                                    const match = data.results[0];
-                                    if (!existingIds.has(match.id)) {
-                                        state.seenMovies.push({
-                                            id: match.id,
-                                            title: match.title,
-                                            poster_path: match.poster_path,
-                                            release_date: match.release_date,
-                                            vote_average: match.vote_average,
-                                            genre_ids: match.genre_ids || [],
-                                            overview: match.overview || "",
-                                            watched_date: item.watchedDate || ""
-                                        });
-                                        existingIds.add(match.id);
-                                        importedCount++;
-                                    }
-                                    matched = true;
-                                } else {
-                                    break;
-                                }
-                            }
-                        } catch (e) {
-                            await sleep(500);
-                        }
-                    }
-
-                    // Fallback: if TMDB didn't match a rare title, still record it from CSV so nothing is lost
-                    if (!matched) {
-                        const fallbackId = -Math.abs(
-                            `${item.title}|${item.year}`.split('').reduce((a, b) => ((a << 5) - a + b.charCodeAt(0)) | 0, 0) || Date.now()
-                        );
-                        if (!existingIds.has(fallbackId)) {
-                            state.seenMovies.push({
-                                id: fallbackId,
-                                title: item.title,
-                                poster_path: null,
-                                release_date: item.year ? `${item.year}-01-01` : '',
-                                vote_average: 0,
-                                genre_ids: [],
-                                overview: "",
-                                watched_date: item.watchedDate || ""
-                            });
-                            existingIds.add(fallbackId);
-                            importedCount++;
-                        }
-                    }
-                }));
-
-                // Gentle pause every 32 films to stay comfortably under TMDB's rate limit
-                if ((i + CHUNK_SIZE) % 32 === 0 && i + CHUNK_SIZE < pending.length) {
-                    await sleep(400);
-                }
-            }
-
-            saveState();
-            btn.disabled = false;
-            btn.innerText = "SYNC TO DATABASE";
-            toggleImportModal();
-            refreshActiveViews();
-            showBanner(`Synced ${importedCount} new films into your Seen Log!`);
         }
 
         function exportData() {
