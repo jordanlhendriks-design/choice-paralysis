@@ -1,4 +1,8 @@
 <!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CHOICE PARALYSIS // Streaming Hell</title>
     <!-- Load Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -1160,65 +1164,6 @@
             toggleImportModal();
             refreshActiveViews();
             showBanner(`Synced ${importedCount} new films into your Seen Log!`);
-        }
-
-            // Process entire list in fast parallel batches of 15 to respect TMDB rate limits
-            const CHUNK_SIZE = 15;
-            for (let i = 0; i < newItems.length; i += CHUNK_SIZE) {
-                const chunk = newItems.slice(i, i + CHUNK_SIZE);
-                progressLabel.innerText = `Syncing ${Math.min(i + CHUNK_SIZE, newItems.length)} of ${newItems.length} new films...`;
-
-                await Promise.all(chunk.map(async (item) => {
-                    try {
-                        let queryUrl = `https://api.themoviedb.org/3/search/movie?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(item.title)}`;
-                        if (item.year) queryUrl += `&year=${item.year}`;
-
-                        const res = await fetch(queryUrl);
-                        const data = await res.json();
-                        if (data.results && data.results.length > 0) {
-                            const match = data.results[0];
-                            if (!existingIds.has(match.id)) {
-                                state.seenMovies.push({
-                                    id: match.id,
-                                    title: match.title,
-                                    poster_path: match.poster_path,
-                                    release_date: match.release_date,
-                                    vote_average: match.vote_average,
-                                    genre_ids: match.genre_ids || [],
-                                    overview: match.overview || "",
-                                    watched_date: item.watchedDate || ""
-                                });
-                                existingIds.add(match.id);
-                                importedCount++;
-                            }
-                        }
-                    } catch (e) {
-                        console.error("Failed matching:", item.title);
-                    }
-                }));
-
-                // Save progress incrementally after each batch
-                saveState();
-            }
-
-            btn.disabled = false;
-            btn.innerText = "SYNC TO DATABASE";
-            toggleImportModal();
-            refreshActiveViews();
-            showBanner(`Synced ${importedCount} new films into your Seen Log! (Total: ${state.seenMovies.length})`);
-        }
-                    }
-                } catch (e) {
-                    console.error("Failed matching:", batch[i].title);
-                }
-            }
-
-            saveState();
-            btn.disabled = false;
-            btn.innerText = "SYNC TO DATABASE";
-            toggleImportModal();
-            refreshActiveViews();
-            showBanner(`Synced ${importedCount} new films into your Seen Log! (Total: ${state.seenMovies.length})`);
         }
 
         function exportData() {
