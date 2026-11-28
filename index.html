@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+    <title>CHOICE PARALYSIS // Streaming Hell</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Inconsolata & Nabla Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inconsolata:wght@400;600;700;900&family=Nabla&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        mono: ['Inconsolata', 'monospace'],
+                        nabla: ['Nabla', 'sans-serif'],
+                    },
+                    colors: {
+                        vhsBlack: '#050505',
+                        vhsCard: '#0d0d12',
+                        neonPink: '#ff2a85',
+                        neonYellow: '#fcee09',
+                        neonBlue: '#00f0ff',
+                    },
+                    boxShadow: {
+                        'neon-pink': '0 0 10px rgba(255, 42, 133, 0.5), inset 0 0 5px rgba(255, 42, 133, 0.2)',
+                        'neon-yellow': '0 0 10px rgba(252, 238, 9, 0.5), inset 0 0 5px rgba(252, 238, 9, 0.2)',
+                        'neon-blue': '0 0 10px rgba(0, 240, 255, 0.5), inset 0 0 5px rgba(0, 240, 255, 0.2)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Retro Scrollbar & CRT subtle scanline feel */
+        body {
+            background-color: #050505;
+            color: #e2e8f0;
+            font-family: 'Inconsolata', monospace;
+            background-image: radial-gradient(rgba(0, 240, 255, 0.05) 1px, transparent 0);
+            background-size: 24px 24px;
+        }
+        .title-nabla {
+            font-family: 'Nabla', sans-serif;
+        }
+
+        /* Hide scrollbars cleanly where needed */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #050505;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1f2937;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #ff2a85;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-neonPink selection:text-black">
+
+    <!-- Top Navigation / Header -->
+    <header class="border-b border-gray-800 bg-vhsBlack/90 sticky top-0 z-40 backdrop-blur-sm">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="p-1.5 border-2 border-neonPink text-neonPink rounded shadow-neon-pink flex items-center justify-center" title="Choice Paralysis CRT">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6">
+                        <polyline points="17 2 12 7 7 2"></polyline>
+                        <rect x="2" y="7" width="20" height="15" rx="2" ry="2"></rect>
+                        <rect x="5" y="10" width="11" height="9" rx="1"></rect>
+                        <circle cx="19" cy="12" r="0.75" fill="currentColor"></circle>
+                        <circle cx="19" cy="15.5" r="0.75" fill="currentColor"></circle>
+                    </svg>
+                </div>
+                <h1 class="text-3xl sm:text-4xl tracking-tight title-nabla">
+                    CHOICE PARALYSIS
+                </h1>
+            </div>
+
+            <!-- Library Stats & Mode Switcher -->
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3 text-sm">
+                <button onclick="switchTab('discover')" id="tab-discover" class="px-3 py-1.5 rounded border border-neonBlue bg-neonBlue/10 text-neonBlue font-bold shadow-neon-blue transition">
+                    [ DISCOVER ]
+                </button>
+                <button onclick="switchTab('watchlist')" id="tab-watchlist" class="px-3 py-1.5 rounded border border-gray-700 text-gray-400 hover:border-neonYellow hover:text-neonYellow transition">
+                    SAVED (<span id="watchlist-count">0</span>)
+                </button>
+                <button onclick="switchTab('seen')" id="tab-seen" class="px-3 py-1.5 rounded border border-gray-700 text-gray-400 hover:border-neonPink hover:text-neonPink transition">
+                    RENTED/SEEN (<span id="seen-count">0</span>)
+                </button>
+                <button onclick="toggleImportModal()" class="px-3 py-1.5 rounded border border-gray-700 text-gray-300 hover:border-white hover:text-white transition" title="Import Letterboxd CSV or Backup">
+                    + IMPORT
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl mx-auto px-4 py-6 w-full flex-grow">
+
+        <!-- Status Toast Banner -->
+        <div id="status-banner" class="hidden mb-6 p-3 rounded border border-neonYellow bg-neonYellow/10 text-neonYellow text-sm flex justify-between items-center">
+            <span id="status-text">System Ready.</span>
+            <button onclick="hideBanner()" class="text-xs underline ml-4">DISMISS</button>
+        </div>
+
+        <!-- DISCOVER VIEW -->
+        <section id="view-discover">
+            <!-- Control Panel / Filter Terminal -->
+            <div class="bg-vhsCard border border-gray-800 rounded-lg p-4 sm:p-6 mb-8">
+                <div class="flex justify-between items-center border-b border-gray-800 pb-3 mb-4">
+                    <h2 class="text-neonBlue font-bold tracking-wider uppercase text-sm">
+                        // TERMINAL FILTER PARAMETERS (REGION: UK)
+                    </h2>
+                    <button onclick="resetFilters()" class="text-xs text-gray-400 hover:text-neonPink underline">
+                        RESET ALL
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <!-- 1. Streaming Services & Rental Toggle -->
+                    <div class="flex flex-col justify-between gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-neonPink uppercase tracking-wider mb-2">
+                                01. Streaming Channels
+                            </label>
+                            <div id="filter-services" class="flex flex-wrap gap-2">
+                                <!-- Populated by JS -->
+                            </div>
+                        </div>
+                        <div class="pt-2 border-t border-gray-800/80">
+                            <button onclick="toggleRentals()" id="btn-include-rent" class="w-full py-2 px-3 rounded border border-gray-700 text-gray-300 hover:border-neonYellow hover:text-neonYellow text-xs font-bold text-left flex items-center justify-between transition">
+                                <span>I'm happy to rent a film tonight</span>
+                                <span id="rent-status-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-gray-800 text-gray-400">OFF</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 2. Genres -->
+                    <div class="lg:col-span-2">
+                        <label class="block text-xs font-bold text-neonYellow uppercase tracking-wider mb-2">
+                            02. Shelf Genres
+                        </label>
+                        <div id="filter-genres" class="flex flex-wrap gap-2">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+
+                    <!-- 3. Runtime & Mode -->
+                    <div class="flex flex-col justify-between gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-neonBlue uppercase tracking-wider mb-2">
+                                03. Tape Length
+                            </label>
+                            <div id="filter-runtime" class="flex flex-wrap gap-2">
+                                <!-- Populated by JS -->
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
+                                04. History Filter
+                            </label>
+                            <div class="flex gap-2">
+                                <button onclick="setHistoryMode('unseen')" id="mode-unseen" class="flex-1 py-1.5 px-2 text-xs font-bold rounded border border-neonPink bg-neonPink/20 text-neonPink">
+                                    NEW ONLY
+                                </button>
+                                <button onclick="setHistoryMode('rewatch')" id="mode-rewatch" class="flex-1 py-1.5 px-2 text-xs font-bold rounded border border-gray-700 text-gray-400 hover:border-gray-500">
+                                    REWATCHES
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="mt-6 pt-4 border-t border-gray-800 flex flex-wrap items-center justify-between gap-4">
+                    <p class="text-xs text-gray-500">
+                        * Leave categories unselected to scan all shelves. Seen movies are automatically filtered out in "New Only" mode.
+                    </p>
+                    <div class="flex gap-3 w-full sm:w-auto">
+                        <button onclick="pickRandomWinner()" class="flex-1 sm:flex-initial px-4 py-2.5 rounded border border-neonYellow text-neonYellow font-bold text-sm hover:bg-neonYellow hover:text-black transition">
+                            🎲 PICK 1 FOR ME
+                        </button>
+                        <button onclick="executeDiscovery(true)" class="flex-1 sm:flex-initial px-6 py-2.5 rounded bg-neonPink text-black font-black text-sm tracking-wider hover:bg-pink-400 shadow-neon-pink transition">
+                            SCAN SHELVES &gt;&gt;
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Results Header -->
+            <div class="flex justify-between items-center mb-4">
+                <h3 id="results-heading" class="text-lg font-bold text-white">
+                    RECOMMENDED TAPES
+                </h3>
+                <span id="results-meta" class="text-xs text-neonBlue"></span>
+            </div>
+
+            <!-- Movie Grid -->
+            <div id="movie-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-6">
+                <!-- Movie Cards injected here -->
+            </div>
+
+            <!-- Load More Button -->
+            <div id="load-more-container" class="mt-8 text-center hidden">
+                <button onclick="executeDiscovery(false)" class="px-6 py-3 rounded border border-neonBlue text-neonBlue font-bold text-sm hover:bg-neonBlue hover:text-black transition">
+                    LOAD MORE TAPES FROM ARCHIVE +
+                </button>
+            </div>
+        </section>
+
+        <!-- SAVED WATCHLIST VIEW -->
+        <section id="view-watchlist" class="hidden">
+            <div class="flex justify-between items-center mb-6 border-b border-gray-800 pb-3">
+                <h2 class="text-xl font-bold text-neonYellow">// YOUR SAVED RENTAL QUEUE</h2>
+                <button onclick="pickRandomFromSaved()" class="px-4 py-1.5 rounded border border-neonYellow text-neonYellow text-xs font-bold hover:bg-neonYellow hover:text-black transition">
+                    🎲 RANDOM PICK FROM QUEUE
+                </button>
+            </div>
+            <div id="watchlist-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-6"></div>
+        </section>
+
+        <!-- SEEN / HISTORY VIEW -->
+        <section id="view-seen" class="hidden">
+            <div class="flex justify-between items-center mb-6 border-b border-gray-800 pb-3">
+                <div>
+                    <h2 class="text-xl font-bold text-neonPink">// PREVIOUSLY RENTED (SEEN LOG)</h2>
+                    <p class="text-xs text-gray-400 mt-1">Films logged here are automatically excluded from "New Only" discovery searches.</p>
+                </div>
+                <button onclick="exportData()" class="px-3 py-1.5 rounded border border-gray-600 text-gray-300 text-xs hover:border-white">
+                    EXPORT JSON BACKUP
+                </button>
+            </div>
+            <div id="seen-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-6"></div>
+        </section>
+
+    </main>
+
+    <!-- Spotlight Random Winner Modal -->
+    <div id="winner-modal" class="fixed inset-0 bg-black/90 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-vhsCard border-2 border-neonYellow rounded-lg max-w-lg w-full p-6 shadow-neon-yellow relative">
+            <button onclick="closeWinnerModal()" class="absolute top-4 right-4 text-gray-400 hover:text-white font-bold">[X]</button>
+            <div class="text-xs font-bold text-neonYellow tracking-widest uppercase mb-2">
+                ★ TONIGHT'S FEATURE PRESENTATION ★
+            </div>
+            <div id="winner-content" class="flex flex-col sm:flex-row gap-5 items-center sm:items-start mt-4">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Import Modal (Letterboxd CSV or Manual Title Paste) -->
+    <div id="import-modal" class="fixed inset-0 bg-black/90 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-vhsCard border border-neonBlue rounded-lg max-w-xl w-full p-6 shadow-neon-blue relative">
+            <button onclick="toggleImportModal()" class="absolute top-4 right-4 text-gray-400 hover:text-white font-bold">[X]</button>
+            <h3 class="text-lg font-bold text-neonBlue mb-2">// SYNC YOUR WATCH HISTORY</h3>
+            <p class="text-xs text-gray-300 mb-4 leading-relaxed">
+                Avoid duplicate recommendations by importing your Letterboxd <code class="text-neonYellow">watched.csv</code> file, or paste a list of film titles you've already seen (one per line).
+            </p>
+
+            <!-- Option A: Letterboxd CSV Upload -->
+            <div class="mb-5 p-4 border border-dashed border-gray-700 rounded bg-black/50">
+                <label class="block text-xs font-bold text-neonPink uppercase mb-2">Option 1: Upload Letterboxd watched.csv</label>
+                <input type="file" id="csv-file-input" accept=".csv" class="text-xs text-gray-300 file:mr-4 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-bold file:bg-neonPink file:text-black hover:file:bg-pink-400 cursor-pointer">
+            </div>
+
+            <!-- Option B: Paste Titles -->
+            <div class="mb-4">
+                <label class="block text-xs font-bold text-neonYellow uppercase mb-2">Option 2: Paste Movie Titles (One per line)</label>
+                <textarea id="manual-titles-input" rows="4" placeholder="Pulp Fiction&#10;The Dark Knight&#10;Spirited Away" class="w-full bg-black border border-gray-700 rounded p-2.5 text-sm text-white focus:border-neonYellow focus:outline-none"></textarea>
+            </div>
+
+            <div class="flex justify-between items-center">
+                <span id="import-progress" class="text-xs text-neonBlue"></span>
+                <button onclick="processImport()" id="btn-start-import" class="px-5 py-2 rounded bg-neonBlue text-black font-bold text-xs hover:bg-cyan-300 transition">
+                    SYNC TO DATABASE
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="border-t border-gray-900 py-4 text-center text-xs text-gray-600">
+        CHOICE PARALYSIS TERMINAL // POWERED BY TMDB API // BE KIND, REWIND
+    </footer>
+
+    <!-- Application Logic -->
+    <script>
+        /******************************************************************
+         * 1. CONFIGURATION & CONSTANTS
+         ******************************************************************/
+        const TMDB_API_KEY = "dabbad92f6803d659cdfc549e18d53a7";
+        const REGION = "GB"; // United Kingdom watch providers
+        const IMG_BASE = "https://image.tmdb.org/t/p/w500";
+
+        const STREAMING_SERVICES = [
+            { id: 8, name: "Netflix" },
+            { id: 337, name: "Disney+" },
+            { id: 9, name: "Prime Video" },
+            { id: 39, name: "NOW" },
+            { id: 417, name: "ITVX" },
+            { id: 331, name: "Channel 4" },
+            { id: 350, name: "Apple TV+" }
+        ];
+
+        const GENRE_GROUPS = [
+            { id: "28|12", name: "Action/Adventure" },
+            { id: "53|80", name: "Thriller & Crime" },
+            { id: "878|14", name: "Sci-Fi & Fantasy" },
+            { id: "16|10751", name: "Animation & Family" },
+            { id: "35|10749", name: "Romcom/Comedy" },
+            { id: "10402", name: "Musical" },
+            { id: "18|37", name: "Drama & Western" },
+            { id: "27", name: "Horror" },
+            { id: "99", name: "Documentary" }
+        ];
+
+        const RUNTIME_OPTIONS = [
+            { id: "under90", name: "< 90 Mins", lte: 90, gte: 0 },
+            { id: "90to120", name: "90-120 Mins", lte: 120, gte: 90 },
+            { id: "over120", name: "120+ Mins", lte: 999, gte: 121 }
+        ];
+
+        /******************************************************************
+         * 2. APPLICATION STATE (Stored in Browser LocalStorage)
+         ******************************************************************/
+        let state = {
+            selectedServices: [],
+            includeRentals: false,
+            selectedGenres: [],
+            selectedRuntime: null,
+            historyMode: 'unseen', // 'unseen' or 'rewatch'
+            currentPage: 1,
+            currentResults: [],
+            // Persistent user databases
+            seenMovies: JSON.parse(localStorage.getItem('cp_seen_movies') || '[]'),
+            watchlistMovies: JSON.parse(localStorage.getItem('cp_watchlist_movies') || '[]')
+        };
+
+        /******************************************************************
+         * 3. INITIALIZATION & UI RENDERING
+         ******************************************************************/
+        window.onload = () => {
+            renderFilterButtons();
+            updateRentButtonUI();
+            updateCounters();
+            executeDiscovery(true);
+        };
+
+        function saveState() {
+            localStorage.setItem('cp_seen_movies', JSON.stringify(state.seenMovies));
+            localStorage.setItem('cp_watchlist_movies', JSON.stringify(state.watchlistMovies));
+            updateCounters();
+        }
+
+        function updateCounters() {
+            document.getElementById('watchlist-count').innerText = state.watchlistMovies.length;
+            document.getElementById('seen-count').innerText = state.seenMovies.length;
+        }
+
+        function renderFilterButtons() {
+            // Services
+            const svcContainer = document.getElementById('filter-services');
+            svcContainer.innerHTML = STREAMING_SERVICES.map(s => {
+                const active = state.selectedServices.includes(s.id);
+                return `<button onclick="toggleService(${s.id})" class="px-2.5 py-1 text-xs rounded border transition ${
+                    active 
+                    ? 'border-neonPink bg-neonPink/20 text-neonPink font-bold shadow-neon-pink' 
+                    : 'border-gray-700 text-gray-300 hover:border-gray-500'
+                }">${s.name}</button>`;
+            }).join('');
+
+            // Genres
+            const genContainer = document.getElementById('filter-genres');
+            genContainer.innerHTML = GENRE_GROUPS.map(g => {
+                const active = state.selectedGenres.includes(g.id);
+                return `<button onclick="toggleGenre('${g.id}')" class="px-2.5 py-1 text-xs rounded border transition ${
+                    active 
+                    ? 'border-neonYellow bg-neonYellow/20 text-neonYellow font-bold shadow-neon-yellow' 
+                    : 'border-gray-700 text-gray-300 hover:border-gray-500'
+                }">${g.name}</button>`;
+            }).join('');
+
+            // Runtime
+            const rtContainer = document.getElementById('filter-runtime');
+            rtContainer.innerHTML = RUNTIME_OPTIONS.map(r => {
+                const active = state.selectedRuntime === r.id;
+                return `<button onclick="toggleRuntime('${r.id}')" class="px-2.5 py-1 text-xs rounded border transition ${
+                    active 
+                    ? 'border-neonBlue bg-neonBlue/20 text-neonBlue font-bold shadow-neon-blue' 
+                    : 'border-gray-700 text-gray-300 hover:border-gray-500'
+                }">${r.name}</button>`;
+            }).join('');
+        }
+
+        /******************************************************************
+         * 4. FILTER INTERACTIONS
+         ******************************************************************/
+        function toggleService(id) {
+            if (state.selectedServices.includes(id)) {
+                state.selectedServices = state.selectedServices.filter(item => item !== id);
+            } else {
+                state.selectedServices.push(id);
+            }
+            renderFilterButtons();
+        }
+
+        function toggleRentals() {
+            state.includeRentals = !state.includeRentals;
+            updateRentButtonUI();
+            executeDiscovery(true);
+        }
+
+        function updateRentButtonUI() {
+            const btn = document.getElementById('btn-include-rent');
+            const badge = document.getElementById('rent-status-badge');
+            if (state.includeRentals) {
+                btn.className = "w-full py-2 px-3 rounded border border-neonYellow bg-neonYellow/15 text-neonYellow text-xs font-bold text-left flex items-center justify-between shadow-neon-yellow transition";
+                badge.className = "text-[10px] px-1.5 py-0.5 rounded bg-neonYellow text-black font-black";
+                badge.innerText = "ON";
+            } else {
+                btn.className = "w-full py-2 px-3 rounded border border-gray-700 text-gray-300 hover:border-neonYellow hover:text-neonYellow text-xs font-bold text-left flex items-center justify-between transition";
+                badge.className = "text-[10px] px-1.5 py-0.5 rounded bg-gray-800 text-gray-400";
+                badge.innerText = "OFF";
+            }
+        }
+
+        function toggleGenre(id) {
+            if (state.selectedGenres.includes(id)) {
+                state.selectedGenres = state.selectedGenres.filter(item => item !== id);
+            } else {
+                state.selectedGenres.push(id);
+            }
+            renderFilterButtons();
+        }
+
+        function toggleRuntime(id) {
+            state.selectedRuntime = (state.selectedRuntime === id) ? null : id;
+            renderFilterButtons();
+        }
+
+        function setHistoryMode(mode) {
+            state.historyMode = mode;
+            const btnUnseen = document.getElementById('mode-unseen');
+            const btnRewatch = document.getElementById('mode-rewatch');
+
+            if (mode === 'unseen') {
+                btnUnseen.className = "flex-1 py-1.5 px-2 text-xs font-bold rounded border border-neonPink bg-neonPink/20 text-neonPink";
+                btnRewatch.className = "flex-1 py-1.5 px-2 text-xs font-bold rounded border border-gray-700 text-gray-400 hover:border-gray-500";
+            } else {
+                btnRewatch.className = "flex-1 py-1.5 px-2 text-xs font-bold rounded border border-neonBlue bg-neonBlue/20 text-neonBlue";
+                btnUnseen.className = "flex-1 py-1.5 px-2 text-xs font-bold rounded border border-gray-700 text-gray-400 hover:border-gray-500";
+            }
+            executeDiscovery(true);
+        }
+
+        function resetFilters() {
+            state.selectedServices = [];
+            state.includeRentals = false;
+            state.selectedGenres = [];
+            state.selectedRuntime = null;
+            state.historyMode = 'unseen';
+            renderFilterButtons();
+            updateRentButtonUI();
+            setHistoryMode('unseen');
+        }
+
+        /******************************************************************
+         * 5. DISCOVERY ENGINE (THE CORE LOGIC)
+         ******************************************************************/
+        async function executeDiscovery(reset = true) {
+            const grid = document.getElementById('movie-grid');
+            const meta = document.getElementById('results-meta');
+            const loadMoreBtn = document.getElementById('load-more-container');
+
+            if (reset) {
+                state.currentPage = 1;
+                state.currentResults = [];
+                grid.innerHTML = `<div class="col-span-full text-center py-12 text-neonBlue animate-pulse">SCANNING VHS ARCHIVES...</div>`;
+            }
+
+            // MODE B: REWATCHES (Filter locally from user's seenMovies list)
+            if (state.historyMode === 'rewatch') {
+                loadMoreBtn.classList.add('hidden');
+                let filteredSeen = [...state.seenMovies];
+
+                if (state.selectedGenres.length > 0) {
+                    const allowedGenreIds = state.selectedGenres.join('|').split('|').map(Number);
+                    filteredSeen = filteredSeen.filter(m => 
+                        m.genre_ids && m.genre_ids.some(gId => allowedGenreIds.includes(gId))
+                    );
+                }
+
+                // Shuffle for variety
+                filteredSeen.sort(() => Math.random() - 0.5);
+                state.currentResults = filteredSeen;
+                meta.innerText = `SHOWING ${filteredSeen.length} PREVIOUSLY SEEN FILMS`;
+                renderMovieGrid(state.currentResults, grid);
+                return;
+            }
+
+            // MODE A: NEW DISCOVERY (Query TMDB & Auto-Skip Seen Films)
+            const seenIds = new Set(state.seenMovies.map(m => m.id));
+            let newlyFound = [];
+            let attempts = 0;
+
+            // Loop up to 3 pages deep if the user has already seen most results on page 1
+            while (newlyFound.length < 15 && attempts < 3) {
+                const url = buildTmdbDiscoverUrl(state.currentPage);
+                try {
+                    const res = await fetch(url);
+                    const data = await res.json();
+                    const results = data.results || [];
+
+                    if (results.length === 0) break;
+
+                    // Exclude films already in user's seen history
+                    const unseenBatch = results.filter(movie => !seenIds.has(movie.id));
+                    newlyFound = newlyFound.concat(unseenBatch);
+
+                    state.currentPage++;
+                    attempts++;
+                } catch (err) {
+                    console.error("TMDB Fetch Error:", err);
+                    showBanner("Error connecting to TMDB archive. Check connection.");
+                    break;
+                }
+            }
+
+            // Deduplicate against what is already displayed on screen
+            const existingScreenIds = new Set(state.currentResults.map(m => m.id));
+            const uniqueAdditions = newlyFound.filter(m => !existingScreenIds.has(m.id));
+            
+            state.currentResults = state.currentResults.concat(uniqueAdditions);
+            meta.innerText = `FOUND ${state.currentResults.length} UNSEEN TITLES`;
+            
+            renderMovieGrid(state.currentResults, grid);
+            
+            if (state.currentResults.length > 0) {
+                loadMoreBtn.classList.remove('hidden');
+            } else {
+                loadMoreBtn.classList.add('hidden');
+            }
+        }
+
+        function buildTmdbDiscoverUrl(page) {
+            let url = `https://api.themoviedb.org/3/discover/movie?api_key=${TMDB_API_KEY}&watch_region=${REGION}&sort_by=popularity.desc&vote_count.gte=80&page=${page}`;
+
+            // Handle Streaming Services vs Rentals
+            if (state.includeRentals) {
+                // Include UK digital rentals (Apple TV=2, Prime Video=10, Sky Store=130, YouTube=192) alongside any ticked subscriptions
+                const ukRentalProviders = [2, 10, 130, 192];
+                const combinedProviders = Array.from(new Set([...state.selectedServices, ...ukRentalProviders]));
+                url += `&with_watch_providers=${combinedProviders.join('|')}&with_watch_monetization_types=flatrate|rent`;
+            } else if (state.selectedServices.length > 0) {
+                url += `&with_watch_providers=${state.selectedServices.join('|')}&with_watch_monetization_types=flatrate`;
+            }
+
+            // If genres are selected, combine IDs with OR logic (|)
+            if (state.selectedGenres.length > 0) {
+                url += `&with_genres=${state.selectedGenres.join('|')}`;
+            }
+
+            // Runtime constraints
+            if (state.selectedRuntime) {
+                const rtObj = RUNTIME_OPTIONS.find(r => r.id === state.selectedRuntime);
+                if (rtObj) {
+                    url += `&with_runtime.gte=${rtObj.gte}&with_runtime.lte=${rtObj.lte}`;
+                }
+            }
+
+            return url;
+        }
+
+        /******************************************************************
+         * 6. RENDERING MOVIE CARDS
+         ******************************************************************/
+        function renderMovieGrid(movies, containerElement) {
+            if (!movies || movies.length === 0) {
+                containerElement.innerHTML = `
+                    <div class="col-span-full border border-gray-800 rounded-lg p-8 text-center">
+                        <p class="text-neonPink font-bold mb-2">NO TAPES FOUND ON THIS SHELF</p>
+                        <p class="text-xs text-gray-400">Try unchecking a streaming channel or broadening your runtime filter.</p>
+                    </div>`;
+                return;
+            }
+
+            const seenIds = new Set(state.seenMovies.map(m => m.id));
+            const savedIds = new Set(state.watchlistMovies.map(m => m.id));
+
+            containerElement.innerHTML = movies.map(movie => {
+                const isSeen = seenIds.has(movie.id);
+                const isSaved = savedIds.has(movie.id);
+                const year = movie.release_date ? movie.release_date.split('-')[0] : 'N/A';
+                const rating = movie.vote_average ? movie.vote_average.toFixed(1) : 'NR';
+                const fallbackPoster = `https://placehold.co/500x750/0d0d12/ff2a85?text=${encodeURIComponent(movie.title)}`;
+                const poster = movie.poster_path 
+                    ? `${IMG_BASE}${movie.poster_path}` 
+                    : fallbackPoster;
+
+                // Encode safe movie payload for button actions
+                const movieDataStr = encodeURIComponent(JSON.stringify({
+                    id: movie.id,
+                    title: movie.title,
+                    poster_path: movie.poster_path,
+                    release_date: movie.release_date,
+                    vote_average: movie.vote_average,
+                    genre_ids: movie.genre_ids || [],
+                    overview: movie.overview || ""
+                }));
+
+                return `
+                <div class="bg-vhsCard border border-gray-800 hover:border-neonBlue rounded-lg overflow-hidden flex flex-col justify-between group transition duration-200">
+                    <div class="relative aspect-[2/3] bg-black overflow-hidden">
+                        <img src="${poster}" alt="${movie.title}" onerror="this.onerror=null;this.src='${fallbackPoster}';" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+                        <div class="absolute top-2 right-2 bg-black/85 border border-neonYellow text-neonYellow text-xs font-bold px-1.5 py-0.5 rounded">
+                            ★ ${rating}
+                        </div>
+                        <div class="absolute bottom-2 left-2 bg-black/85 text-gray-300 text-xs px-1.5 py-0.5 rounded border border-gray-700">
+                            ${year}
+                        </div>
+                    </div>
+
+                    <div class="p-3 flex-grow flex flex-col justify-between">
+                        <h4 class="font-bold text-sm text-white line-clamp-2 mb-3 group-hover:text-neonBlue transition" title="${movie.title}">
+                            ${movie.title}
+                        </h4>
+
+                        <div class="grid grid-cols-2 gap-1.5 pt-2 border-t border-gray-800/80">
+                            <button onclick="toggleWatchlist('${movieDataStr}')" class="py-1.5 px-2 rounded text-xs font-bold border transition ${
+                                isSaved 
+                                ? 'border-neonYellow bg-neonYellow text-black' 
+                                : 'border-gray-700 text-gray-300 hover:border-neonYellow hover:text-neonYellow'
+                            }">
+                                ${isSaved ? '✓ SAVED' : '+ QUEUE'}
+                            </button>
+                            <button onclick="toggleSeen('${movieDataStr}')" class="py-1.5 px-2 rounded text-xs font-bold border transition ${
+                                isSeen 
+                                ? 'border-neonPink bg-neonPink text-black' 
+                                : 'border-gray-700 text-gray-300 hover:border-neonPink hover:text-neonPink'
+                            }">
+                                ${isSeen ? '✓ SEEN' : 'MARK SEEN'}
+                            </button>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        /******************************************************************
+         * 7. USER LIBRARY ACTIONS (SAVE / MARK SEEN)
+         ******************************************************************/
+        function toggleSeen(encodedMovie) {
+            const movie = JSON.parse(decodeURIComponent(encodedMovie));
+            const exists = state.seenMovies.some(m => m.id === movie.id);
+
+            if (exists) {
+                state.seenMovies = state.seenMovies.filter(m => m.id !== movie.id);
+                showBanner(`Removed "${movie.title}" from Seen Log.`);
+            } else {
+                state.seenMovies.unshift(movie);
+                // Also remove from Watchlist if it was queued
+                state.watchlistMovies = state.watchlistMovies.filter(m => m.id !== movie.id);
+                showBanner(`Logged "${movie.title}" as Seen. It will be hidden from future New searches.`);
+            }
+
+            saveState();
+            refreshActiveViews();
+        }
+
+        function toggleWatchlist(encodedMovie) {
+            const movie = JSON.parse(decodeURIComponent(encodedMovie));
+            const exists = state.watchlistMovies.some(m => m.id === movie.id);
+
+            if (exists) {
+                state.watchlistMovies = state.watchlistMovies.filter(m => m.id !== movie.id);
+                showBanner(`Removed "${movie.title}" from Saved Queue.`);
+            } else {
+                state.watchlistMovies.unshift(movie);
+                showBanner(`Added "${movie.title}" to Saved Queue.`);
+            }
+
+            saveState();
+            refreshActiveViews();
+        }
+
+        function refreshActiveViews() {
+            // If in "New Only" mode, remove newly marked seen movies from current screen immediately
+            if (state.historyMode === 'unseen') {
+                const seenIds = new Set(state.seenMovies.map(m => m.id));
+                state.currentResults = state.currentResults.filter(m => !seenIds.has(m.id));
+            }
+            renderMovieGrid(state.currentResults, document.getElementById('movie-grid'));
+            renderMovieGrid(state.watchlistMovies, document.getElementById('watchlist-grid'));
+            renderMovieGrid(state.seenMovies, document.getElementById('seen-grid'));
+        }
+
+        /******************************************************************
+         * 8. RANDOMIZER ("CHOICE PARALYSIS" SOLVER)
+         ******************************************************************/
+        async function pickRandomWinner() {
+            if (state.currentResults.length === 0) {
+                showBanner("No movies currently loaded to pick from!");
+                return;
+            }
+            const randomMovie = state.currentResults[Math.floor(Math.random() * state.currentResults.length)];
+            openWinnerModal(randomMovie);
+        }
+
+        function pickRandomFromSaved() {
+            if (state.watchlistMovies.length === 0) {
+                showBanner("Your Saved Queue is empty!");
+                return;
+            }
+            const randomMovie = state.watchlistMovies[Math.floor(Math.random() * state.watchlistMovies.length)];
+            openWinnerModal(randomMovie);
+        }
+
+        async function openWinnerModal(movie) {
+            const modal = document.getElementById('winner-modal');
+            const content = document.getElementById('winner-content');
+            modal.classList.remove('hidden');
+
+            // Fetch UK streaming providers specifically for this winning movie
+            let providersHtml = `<span class="text-xs text-gray-500">Checking UK streams...</span>`;
+            content.innerHTML = renderWinnerHtml(movie, providersHtml);
+
+            try {
+                const res = await fetch(`https://api.themoviedb.org/3/movie/${movie.id}/watch/providers?api_key=${TMDB_API_KEY}`);
+                const data = await res.json();
+                const ukData = data.results?.[REGION] || {};
+                const ukFlatrate = ukData.flatrate || [];
+                const ukRent = ukData.rent || [];
+                
+                let badges = [];
+                if (ukFlatrate.length > 0) {
+                    badges = badges.concat(ukFlatrate.map(p => 
+                        `<span class="px-2 py-0.5 bg-neonBlue/20 border border-neonBlue text-neonBlue text-xs font-bold rounded">${p.provider_name}</span>`
+                    ));
+                }
+                if (state.includeRentals && ukRent.length > 0) {
+                    badges = badges.concat(ukRent.slice(0, 4).map(p => 
+                        `<span class="px-2 py-0.5 bg-neonYellow/20 border border-neonYellow text-neonYellow text-xs font-bold rounded">RENT: ${p.provider_name}</span>`
+                    ));
+                }
+
+                if (badges.length > 0) {
+                    providersHtml = badges.join(' ');
+                } else {
+                    providersHtml = `<span class="text-xs text-gray-400">Not currently on UK subscription flatrate (Rent/Buy only)</span>`;
+                }
+                content.innerHTML = renderWinnerHtml(movie, providersHtml);
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function renderWinnerHtml(movie, providersHtml) {
+            const poster = movie.poster_path 
+                ? `${IMG_BASE}${movie.poster_path}` 
+                : `https://placehold.co/500x750/0d0d12/ff2a85?text=${encodeURIComponent(movie.title)}`;
+            const year = movie.release_date ? movie.release_date.split('-')[0] : '';
+
+            return `
+                <img src="${poster}" class="w-36 rounded border border-gray-700 shadow-lg flex-shrink-0">
+                <div class="flex-grow">
+                    <h3 class="text-2xl font-black text-white leading-tight">${movie.title} <span class="text-gray-400 font-normal text-lg">(${year})</span></h3>
+                    <div class="text-neonYellow font-bold text-sm mt-1">★ ${movie.vote_average ? movie.vote_average.toFixed(1) : 'NR'} / 10</div>
+                    <div class="mt-3">
+                        <div class="text-xs text-gray-400 uppercase mb-1">Available UK Streams:</div>
+                        <div class="flex flex-wrap gap-1.5">${providersHtml}</div>
+                    </div>
+                    <p class="text-xs text-gray-300 mt-4 leading-relaxed line-clamp-4">${movie.overview || 'No synopsis available.'}</p>
+                </div>
+            `;
+        }
+
+        function closeWinnerModal() {
+            document.getElementById('winner-modal').classList.add('hidden');
+        }
+
+        /******************************************************************
+         * 9. LETTERBOXD CSV & MANUAL TITLE IMPORTER
+         ******************************************************************/
+        function toggleImportModal() {
+            document.getElementById('import-modal').classList.toggle('hidden');
+            document.getElementById('import-progress').innerText = "";
+        }
+
+        async function processImport() {
+            const fileInput = document.getElementById('csv-file-input');
+            const textInput = document.getElementById('manual-titles-input').value.trim();
+            const progressLabel = document.getElementById('import-progress');
+            const btn = document.getElementById('btn-start-import');
+
+            let titlesToSync = [];
+
+            // 1. Parse CSV if uploaded
+            if (fileInput.files.length > 0) {
+                const fileText = await fileInput.files[0].text();
+                const lines = fileText.split(/\r?\n/);
+                // Letterboxd watched.csv format: Date,Name,Year,Letterboxd URI
+                for (let i = 1; i < lines.length; i++) {
+                    if (!lines[i].trim()) continue;
+                    // Handle commas inside quoted movie titles
+                    const cols = lines[i].match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g);
+                    if (cols && cols.length >= 2) {
+                        const title = cols[1].replace(/^"|"$/g, '').trim();
+                        const year = cols[2] ? cols[2].replace(/^"|"$/g, '').trim() : '';
+                        titlesToSync.push({ title, year });
+                    }
+                }
+            }
+
+            // 2. Parse Manual Textarea lines
+            if (textInput) {
+                textInput.split(/\r?\n/).forEach(line => {
+                    if (line.trim()) titlesToSync.push({ title: line.trim(), year: '' });
+                });
+            }
+
+            if (titlesToSync.length === 0) {
+                progressLabel.innerText = "Please select a CSV file or paste at least one title.";
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerText = "SYNCING...";
+            let importedCount = 0;
+            const existingIds = new Set(state.seenMovies.map(m => m.id));
+
+            // Match titles against TMDB (capped at 100 per batch to keep browser snappy)
+            const batch = titlesToSync.slice(0, 100);
+            for (let i = 0; i < batch.length; i++) {
+                progressLabel.innerText = `Matching ${i + 1} of ${batch.length}: ${batch[i].title}...`;
+                try {
+                    let queryUrl = `https://api.themoviedb.org/3/search/movie?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(batch[i].title)}`;
+                    if (batch[i].year) queryUrl += `&year=${batch[i].year}`;
+
+                    const res = await fetch(queryUrl);
+                    const data = await res.json();
+                    if (data.results && data.results.length > 0) {
+                        const match = data.results[0];
+                        if (!existingIds.has(match.id)) {
+                            state.seenMovies.push({
+                                id: match.id,
+                                title: match.title,
+                                poster_path: match.poster_path,
+                                release_date: match.release_date,
+                                vote_average: match.vote_average,
+                                genre_ids: match.genre_ids || [],
+                                overview: match.overview || ""
+                            });
+                            existingIds.add(match.id);
+                            importedCount++;
+                        }
+                    }
+                } catch (e) {
+                    console.error("Failed matching:", batch[i].title);
+                }
+            }
+
+            saveState();
+            btn.disabled = false;
+            btn.innerText = "SYNC TO DATABASE";
+            toggleImportModal();
+            refreshActiveViews();
+            showBanner(`Synced ${importedCount} films into your Seen Log!`);
+        }
+
+        function exportData() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({
+                seen: state.seenMovies,
+                watchlist: state.watchlistMovies
+            }, null, 2));
+            const dlAnchor = document.createElement('a');
+            dlAnchor.setAttribute("href", dataStr);
+            dlAnchor.setAttribute("download", "choice_paralysis_backup.json");
+            document.body.appendChild(dlAnchor);
+            dlAnchor.click();
+            dlAnchor.remove();
+        }
+
+        /******************************************************************
+         * 10. NAVIGATION & UI HELPERS
+         ******************************************************************/
+        function switchTab(tabName) {
+            ['discover', 'watchlist', 'seen'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`tab-${t}`);
+                btn.className = "px-3 py-1.5 rounded border border-gray-700 text-gray-400 hover:text-white transition";
+            });
+
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-${tabName}`);
+            
+            if (tabName === 'discover') {
+                activeBtn.className = "px-3 py-1.5 rounded border border-neonBlue bg-neonBlue/10 text-neonBlue font-bold shadow-neon-blue transition";
+            } else if (tabName === 'watchlist') {
+                activeBtn.className = "px-3 py-1.5 rounded border border-neonYellow bg-neonYellow/10 text-neonYellow font-bold shadow-neon-yellow transition";
+                renderMovieGrid(state.watchlistMovies, document.getElementById('watchlist-grid'));
+            } else if (tabName === 'seen') {
+                activeBtn.className = "px-3 py-1.5 rounded border border-neonPink bg-neonPink/10 text-neonPink font-bold shadow-neon-pink transition";
+                renderMovieGrid(state.seenMovies, document.getElementById('seen-grid'));
+            }
+        }
+
+        function showBanner(msg) {
+            const banner = document.getElementById('status-banner');
+            document.getElementById('status-text').innerText = msg;
+            banner.classList.remove('hidden');
+        }
+
+        function hideBanner() {
+            document.getElementById('status-banner').classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
