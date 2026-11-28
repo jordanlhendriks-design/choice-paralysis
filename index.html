@@ -313,7 +313,7 @@
 
     <!-- Footer -->
     <footer class="border-t border-gray-900 py-4 text-center text-xs text-gray-600">
-        CHOICE PARALYSIS TERMINAL v2.1 // POWERED BY TMDB API // BE KIND, REWIND
+        CHOICE PARALYSIS TERMINAL v2.2 // POWERED BY TMDB API // BE KIND, REWIND
     </footer>
 
     <!-- Application Logic -->
@@ -474,6 +474,18 @@
         /******************************************************************
          * 2. APPLICATION STATE (Stored in Browser LocalStorage)
          ******************************************************************/
+        function loadSavedSeenMovies() {
+            try {
+                const raw = localStorage.getItem('cp_seen_movies');
+                const parsed = JSON.parse(raw || '[]');
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                console.warn("Resetting corrupted localStorage cache:", e);
+                localStorage.removeItem('cp_seen_movies');
+                return [];
+            }
+        }
+
         let state = {
             region: 'GB',
             selectedServices: [],
@@ -484,7 +496,7 @@
             currentPage: 1,
             currentResults: [],
             // Persistent user database
-            seenMovies: JSON.parse(localStorage.getItem('cp_seen_movies') || '[]')
+            seenMovies: loadSavedSeenMovies()
         };
 
         /******************************************************************
