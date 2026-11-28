@@ -313,7 +313,7 @@
 
     <!-- Footer -->
     <footer class="border-t border-gray-900 py-4 text-center text-xs text-gray-600">
-        CHOICE PARALYSIS TERMINAL // POWERED BY TMDB API // BE KIND, REWIND
+        CHOICE PARALYSIS TERMINAL v2.1 // POWERED BY TMDB API // BE KIND, REWIND
     </footer>
 
     <!-- Application Logic -->
@@ -686,8 +686,22 @@
                     if (results.length === 0) break;
 
                     // Exclude seen films ONLY if in 'unseen' mode
+                    const seenTitleKeys = new Set(
+                        state.seenMovies.map(m => `${m.title.toLowerCase().trim()}|${m.release_date ? m.release_date.split('-')[0] : ''}`)
+                    );
+                    const seenTitlesOnly = new Set(
+                        state.seenMovies.filter(m => !m.release_date).map(m => m.title.toLowerCase().trim())
+                    );
+
                     const batch = (state.historyMode === 'unseen')
-                        ? results.filter(movie => !seenIds.has(movie.id))
+                        ? results.filter(movie => {
+                            if (seenIds.has(movie.id)) return false;
+                            const mTitle = (movie.title || '').toLowerCase().trim();
+                            const mYear = movie.release_date ? movie.release_date.split('-')[0] : '';
+                            if (seenTitleKeys.has(`${mTitle}|${mYear}`)) return false;
+                            if (seenTitlesOnly.has(mTitle)) return false;
+                            return true;
+                        })
                         : results;
 
                     newlyFound = newlyFound.concat(batch);
@@ -962,20 +976,83 @@
         function refreshActiveViews() {
             if (state.historyMode === 'unseen') {
                 const seenIds = new Set(state.seenMovies.map(m => m.id));
-                state.currentResults = state.currentResults.filter(m => !seenIds.has(m.id));
+                const seenTitleKeys = new Set(
+                    state.seenMovies.map(m => `${m.title.toLowerCase().trim()}|${m.release_date ? m.release_date.split('-')[0] : ''}`)
+                );
+                state.currentResults = state.currentResults.filter(m => {
+                    if (seenIds.has(m.id)) return false;
+                    const mTitle = (m.title || '').toLowerCase().trim();
+                    const mYear = m.release_date ? m.release_date.split('-')[0] : '';
+                    return !seenTitleKeys.has(`${mTitle}|${mYear}`);
+                });
             }
             renderMovieGrid(state.currentResults, document.getElementById('movie-grid'));
             renderSeenSimpleList();
         }
+            // 1. Parse CSV if uploaded (Reads Column B / index 1 for Title, Column A for Date, Column C for Year)
+            if (fileInput.files.length > 0) {
+                const fileText = await fileInput.files[0].text();
+                const lines = fileText.split(/\r?\n/);
+                for (let i = 1; i < lines.length; i++) {
+                    if (!lines[i].trim()) continue;
+                    const cols = lines[i].split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/);
+                    if (cols && cols.length >= 2) {
+                        const watchedDate = cols[0].replace(/^"|"$/g, '').trim();
+                        const title = cols[1].replace(/^"|"$/g, '').trim();
+                        const year = cols[2] ? cols[2].replace(/^"|"$/g, '').trim() : '';
+                        if (title) titlesToSync.push({ title, year, watchedDate });
+                    }
+                }
+            }
 
-        /******************************************************************
-         * 8. RANDOMIZER ("ROLL THE DICE" - 4 RANDOM FILMS)
-         ******************************************************************/
-        async function pickRandomWinner() {
-            if (state.currentResults.length === 0) {
-                showBanner("No movies currently loaded to roll from!");
+            // 2. Parse Manual Textarea lines
+            if (textInput) {
+                textInput.split(/\r?\n/).forEach(line => {
+                    if (line.trim()) titlesToSync.push({ title: line.trim(), year: '', watchedDate: '' });
+                });
+            }
+
+            if (titlesToSync.length === 0) {
+                progressLabel.innerText = "Please select a CSV file or paste at least one title.";
                 return;
             }
+
+            btn.disabled = true;
+            btn.innerText = "SYNCING...";
+            let importedCount = 0;
+
+            const existingTitleKeys = new Set(
+                state.seenMovies.map(m => `${m.title.toLowerCase().trim()}|${m.release_date ? m.release_date.split('-')[0] : ''}`)
+            );
+
+            // Instant local import of all rows (zero API bottleneck)
+            titlesToSync.forEach((item, idx) => {
+                const key = `${item.title.toLowerCase().trim()}|${item.year}`;
+                if (!existingTitleKeys.has(key)) {
+                    state.seenMovies.push({
+                        id: -(Date.now() + idx + Math.floor(Math.random() * 100000)),
+                        title: item.title,
+                        poster_path: null,
+                        release_date: item.year ? `${item.year}-01-01` : '',
+                        vote_average: 0,
+                        genre_ids: [],
+                        overview: "",
+                        watched_date: item.watchedDate || ""
+                    });
+                    existingTitleKeys.add(key);
+                    importedCount++;
+                }
+            });
+
+            saveState();
+            fileInput.value = "";
+            document.getElementById('manual-titles-input').value = "";
+            btn.disabled = false;
+            btn.innerText = "SYNC TO DATABASE";
+            toggleImportModal();
+            refreshActiveViews();
+            showBanner(`Instantly imported ${importedCount} films (${state.seenMovies.length} total in Seen Log)!`);
+        }
             const shuffled = [...state.currentResults].sort(() => Math.random() - 0.5);
             const fourPicks = shuffled.slice(0, 4);
             openWinnerModal(fourPicks);
@@ -1122,40 +1199,80 @@
                 return;
             }
 
-            // Process entire list in fast parallel chunks of 10
-            const CHUNK_SIZE = 10;
+            // Process entire list in rate-limit safe batches of 8 with retry & CSV fallback
+            const CHUNK_SIZE = 8;
+            const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
             for (let i = 0; i < pending.length; i += CHUNK_SIZE) {
                 const chunk = pending.slice(i, i + CHUNK_SIZE);
                 progressLabel.innerText = `Syncing ${Math.min(i + CHUNK_SIZE, pending.length)} of ${pending.length} new films...`;
 
                 await Promise.all(chunk.map(async (item) => {
-                    try {
-                        let queryUrl = `https://api.themoviedb.org/3/search/movie?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(item.title)}`;
-                        if (item.year) queryUrl += `&year=${item.year}`;
+                    let matched = false;
+                    for (let attempt = 0; attempt < 2 && !matched; attempt++) {
+                        try {
+                            let queryUrl = `https://api.themoviedb.org/3/search/movie?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(item.title)}`;
+                            if (item.year) queryUrl += `&year=${item.year}`;
 
-                        const res = await fetch(queryUrl);
-                        const data = await res.json();
-                        if (data.results && data.results.length > 0) {
-                            const match = data.results[0];
-                            if (!existingIds.has(match.id)) {
-                                state.seenMovies.push({
-                                    id: match.id,
-                                    title: match.title,
-                                    poster_path: match.poster_path,
-                                    release_date: match.release_date,
-                                    vote_average: match.vote_average,
-                                    genre_ids: match.genre_ids || [],
-                                    overview: match.overview || "",
-                                    watched_date: item.watchedDate || ""
-                                });
-                                existingIds.add(match.id);
-                                importedCount++;
+                            const res = await fetch(queryUrl);
+                            if (res.status === 429) {
+                                await sleep(1500);
+                                continue;
                             }
+                            if (res.ok) {
+                                const data = await res.json();
+                                if (data.results && data.results.length > 0) {
+                                    const match = data.results[0];
+                                    if (!existingIds.has(match.id)) {
+                                        state.seenMovies.push({
+                                            id: match.id,
+                                            title: match.title,
+                                            poster_path: match.poster_path,
+                                            release_date: match.release_date,
+                                            vote_average: match.vote_average,
+                                            genre_ids: match.genre_ids || [],
+                                            overview: match.overview || "",
+                                            watched_date: item.watchedDate || ""
+                                        });
+                                        existingIds.add(match.id);
+                                        importedCount++;
+                                    }
+                                    matched = true;
+                                } else {
+                                    break;
+                                }
+                            }
+                        } catch (e) {
+                            await sleep(500);
                         }
-                    } catch (e) {
-                        console.error("Failed matching:", item.title);
+                    }
+
+                    // Fallback: if TMDB didn't match a rare title, still record it from CSV so nothing is lost
+                    if (!matched) {
+                        const fallbackId = -Math.abs(
+                            `${item.title}|${item.year}`.split('').reduce((a, b) => ((a << 5) - a + b.charCodeAt(0)) | 0, 0) || Date.now()
+                        );
+                        if (!existingIds.has(fallbackId)) {
+                            state.seenMovies.push({
+                                id: fallbackId,
+                                title: item.title,
+                                poster_path: null,
+                                release_date: item.year ? `${item.year}-01-01` : '',
+                                vote_average: 0,
+                                genre_ids: [],
+                                overview: "",
+                                watched_date: item.watchedDate || ""
+                            });
+                            existingIds.add(fallbackId);
+                            importedCount++;
+                        }
                     }
                 }));
+
+                // Gentle pause every 32 films to stay comfortably under TMDB's rate limit
+                if ((i + CHUNK_SIZE) % 32 === 0 && i + CHUNK_SIZE < pending.length) {
+                    await sleep(400);
+                }
             }
 
             saveState();
