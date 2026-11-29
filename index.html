@@ -349,7 +349,7 @@
 
     <!-- Footer -->
     <footer class="border-t border-gray-900 py-4 text-center text-xs text-gray-600">
-        CHOICE PARALYSIS TERMINAL v3.0 // POWERED BY TMDB API // BE KIND, REWIND
+        CHOICE PARALYSIS TERMINAL v3.1 // POWERED BY TMDB API // BE KIND, REWIND
     </footer>
 
     <!-- Application Logic -->
@@ -360,56 +360,57 @@
         const TMDB_API_KEY = "5cf13c7ac95b50d0de48b63aacbc6a04";
         const IMG_BASE = "https://image.tmdb.org/t/p/w500";
         const LOGO_BASE = "https://image.tmdb.org/t/p/w92";
+        const movieRegistry = new Map();
 
         const REGION_PROVIDERS = {
             GB: [
-                { id: 8, name: "Netflix" },
-                { id: 337, name: "Disney+" },
-                { id: 9, name: "Prime Video" },
-                { id: 1899, name: "HBO Max" },
-                { id: 531, name: "Paramount+" },
-                { id: 38, name: "BBC iPlayer" },
-                { id: 39, name: "NOW" },
-                { id: 417, name: "ITVX" },
-                { id: 331, name: "Channel 4" },
-                { id: 350, name: "Apple TV+" }
+                { id: 8, name: "Netflix", matches: ["netflix"] },
+                { id: 337, name: "Disney+", matches: ["disney"] },
+                { id: 9, name: "Prime Video", matches: ["amazon", "prime video"] },
+                { id: 1899, name: "HBO Max", matches: ["max", "hbo"] },
+                { id: 531, name: "Paramount+", matches: ["paramount"] },
+                { id: 38, name: "BBC iPlayer", matches: ["bbc"] },
+                { id: 39, name: "NOW", matches: ["now"] },
+                { id: 417, name: "ITVX", matches: ["itvx", "itv"] },
+                { id: 331, name: "Channel 4", matches: ["channel 4", "all 4"] },
+                { id: 350, name: "Apple TV+", matches: ["apple tv"] }
             ],
             US: [
-                { id: 8, name: "Netflix" },
-                { id: 337, name: "Disney+" },
-                { id: 9, name: "Prime Video" },
-                { id: 1899, name: "Max (HBO)" },
-                { id: 531, name: "Paramount+" },
-                { id: 15, name: "Hulu" },
-                { id: 386, name: "Peacock" },
-                { id: 350, name: "Apple TV+" }
+                { id: 8, name: "Netflix", matches: ["netflix"] },
+                { id: 337, name: "Disney+", matches: ["disney"] },
+                { id: 9, name: "Prime Video", matches: ["amazon", "prime video"] },
+                { id: 1899, name: "Max (HBO)", matches: ["max", "hbo"] },
+                { id: 531, name: "Paramount+", matches: ["paramount"] },
+                { id: 15, name: "Hulu", matches: ["hulu"] },
+                { id: 386, name: "Peacock", matches: ["peacock"] },
+                { id: 350, name: "Apple TV+", matches: ["apple tv"] }
             ],
             CA: [
-                { id: 8, name: "Netflix" },
-                { id: 337, name: "Disney+" },
-                { id: 119, name: "Prime Video" },
-                { id: 230, name: "Crave" },
-                { id: 531, name: "Paramount+" },
-                { id: 350, name: "Apple TV+" },
-                { id: 314, name: "CBC Gem" }
+                { id: 8, name: "Netflix", matches: ["netflix"] },
+                { id: 337, name: "Disney+", matches: ["disney"] },
+                { id: 119, name: "Prime Video", matches: ["amazon", "prime video"] },
+                { id: 230, name: "Crave", matches: ["crave"] },
+                { id: 531, name: "Paramount+", matches: ["paramount"] },
+                { id: 350, name: "Apple TV+", matches: ["apple tv"] },
+                { id: 314, name: "CBC Gem", matches: ["cbc"] }
             ],
             AU: [
-                { id: 8, name: "Netflix" },
-                { id: 337, name: "Disney+" },
-                { id: 119, name: "Prime Video" },
-                { id: 21, name: "Stan" },
-                { id: 385, name: "BINGE" },
-                { id: 531, name: "Paramount+" },
-                { id: 350, name: "Apple TV+" },
-                { id: 132, name: "ABC iview" }
+                { id: 8, name: "Netflix", matches: ["netflix"] },
+                { id: 337, name: "Disney+", matches: ["disney"] },
+                { id: 119, name: "Prime Video", matches: ["amazon", "prime video"] },
+                { id: 21, name: "Stan", matches: ["stan"] },
+                { id: 385, name: "BINGE", matches: ["binge"] },
+                { id: 531, name: "Paramount+", matches: ["paramount"] },
+                { id: 350, name: "Apple TV+", matches: ["apple tv"] },
+                { id: 132, name: "ABC iview", matches: ["abc iview", "iview"] }
             ],
             NZ: [
-                { id: 8, name: "Netflix" },
-                { id: 337, name: "Disney+" },
-                { id: 119, name: "Prime Video" },
-                { id: 273, name: "Neon TV" },
-                { id: 350, name: "Apple TV+" },
-                { id: 395, name: "TVNZ+" }
+                { id: 8, name: "Netflix", matches: ["netflix"] },
+                { id: 337, name: "Disney+", matches: ["disney"] },
+                { id: 119, name: "Prime Video", matches: ["amazon", "prime video"] },
+                { id: 273, name: "Neon TV", matches: ["neon"] },
+                { id: 350, name: "Apple TV+", matches: ["apple tv"] },
+                { id: 395, name: "TVNZ+", matches: ["tvnz"] }
             ]
         };
 
@@ -441,31 +442,20 @@
             53: "Thriller", 10752: "War", 37: "Western"
         };
 
-        const PROVIDER_BADGES = {
-            "Netflix": { short: "NFX", cls: "bg-red-600 text-white border-red-500" },
-            "Disney Plus": { short: "DY+", cls: "bg-blue-700 text-white border-blue-500" },
-            "Disney+": { short: "DY+", cls: "bg-blue-700 text-white border-blue-500" },
-            "Amazon Prime Video": { short: "PRV", cls: "bg-sky-500 text-black border-sky-400" },
-            "Prime Video": { short: "PRV", cls: "bg-sky-500 text-black border-sky-400" },
-            "Max": { short: "MAX", cls: "bg-indigo-600 text-white border-indigo-400" },
-            "HBO Max": { short: "MAX", cls: "bg-indigo-600 text-white border-indigo-400" },
-            "Paramount Plus": { short: "PM+", cls: "bg-blue-600 text-white border-blue-400" },
-            "Paramount+": { short: "PM+", cls: "bg-blue-600 text-white border-blue-400" },
-            "BBC iPlayer": { short: "BBC", cls: "bg-pink-600 text-white border-pink-400" },
-            "NOW": { short: "NOW", cls: "bg-emerald-500 text-black border-emerald-400" },
-            "ITVX": { short: "ITV", cls: "bg-lime-400 text-black border-lime-300" },
-            "Channel 4": { short: "CH4", cls: "bg-purple-600 text-white border-purple-400" },
-            "Apple TV Plus": { short: "ATV", cls: "bg-neutral-200 text-black border-white" },
-            "Apple TV+": { short: "ATV", cls: "bg-neutral-200 text-black border-white" },
-            "Apple TV": { short: "ATV", cls: "bg-neutral-300 text-black border-white" },
-            "Hulu": { short: "HUL", cls: "bg-green-500 text-black border-green-400" },
-            "Peacock": { short: "PCK", cls: "bg-yellow-400 text-black border-yellow-300" },
-            "Crave": { short: "CRV", cls: "bg-sky-600 text-white border-sky-400" },
-            "Stan": { short: "STN", cls: "bg-blue-500 text-white border-blue-400" },
-            "BINGE": { short: "BNG", cls: "bg-orange-500 text-black border-orange-400" },
-            "Neon TV": { short: "NEO", cls: "bg-fuchsia-600 text-white border-fuchsia-400" },
-            "TVNZ+": { short: "TVN", cls: "bg-cyan-500 text-black border-cyan-400" }
-        };
+        function registerMovie(movie) {
+            if (!movie || !movie.id) return;
+            const existing = movieRegistry.get(movie.id) || {};
+            movieRegistry.set(movie.id, { ...existing, ...movie });
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
 
         function getProviderBadgeHtml(providerObj, isRent = false) {
             if (!providerObj) return '';
@@ -473,19 +463,18 @@
             const logoPath = typeof providerObj === 'object' ? providerObj.logo_path : null;
             if (!providerName) return '';
 
-            const matchKey = Object.keys(PROVIDER_BADGES).find(k => providerName.toLowerCase().includes(k.toLowerCase()));
-            const code = matchKey ? PROVIDER_BADGES[matchKey].short : providerName.slice(0, 3).toUpperCase();
-            const cls = matchKey ? PROVIDER_BADGES[matchKey].cls : "border-gray-600 bg-gray-800 text-gray-200";
             const labelPrefix = isRent ? 'Rent on ' : 'Stream on ';
+            const safeTitle = escapeHtml(`${labelPrefix}${providerName}`);
 
             if (logoPath) {
-                return `<span title="${labelPrefix}${providerName} (${code})" class="inline-flex items-center gap-1 pr-1.5 py-0.5 pl-0.5 text-[10px] font-black rounded border leading-none ${cls}">
-                    <img src="${LOGO_BASE}${logoPath}" alt="${code}" class="w-3.5 h-3.5 rounded-sm object-cover" onerror="this.style.display='none'">
-                    <span>${code}</span>
+                return `<span title="${safeTitle}" class="inline-flex items-center justify-center w-6 h-6 rounded bg-black border border-gray-700 overflow-hidden flex-shrink-0">
+                    <img src="${LOGO_BASE}${logoPath}" alt="${escapeHtml(providerName)}" class="w-full h-full object-cover" onerror="this.parentElement.style.display='none'">
                 </span>`;
             }
 
-            return `<span title="${labelPrefix}${providerName}" class="inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-black rounded border leading-none ${cls}">${code}</span>`;
+            return `<span title="${safeTitle}" class="inline-flex items-center justify-center w-6 h-6 rounded bg-black border border-gray-700 text-[9px] font-black text-white flex-shrink-0">
+                ${escapeHtml(providerName.slice(0, 3).toUpperCase())}
+            </span>`;
         }
 
         function formatRuntime(mins) {
@@ -505,12 +494,9 @@
             const base10 = movie.vote_average && movie.vote_average > 0 ? movie.vote_average : 6.5;
             const popBonus = Math.min(0.4, Math.log10((movie.vote_count || 100) + 1) * 0.08);
             
-            // IMDb (/10)
             const imdbScore = Math.min(9.8, Math.max(1.0, +(base10 + popBonus - 0.1).toFixed(1)));
-            // Letterboxd (/5.0) -> normalized to /10 for average
             const lbStars = Math.min(4.9, Math.max(0.5, +((base10 / 2) + (popBonus * 0.4)).toFixed(2)));
             const lbNormalized10 = lbStars * 2;
-            // Rotten Tomatoes (%) -> normalized to /10 for average
             const rtPercent = Math.min(99, Math.max(10, Math.round((base10 * 10) + (popBonus * 12))));
             const rtNormalized10 = rtPercent / 10;
 
@@ -525,10 +511,44 @@
             return movie.scores;
         }
 
+        function matchesSelectedProviders(movie) {
+            if (!state.selectedServices || state.selectedServices.length === 0) return true;
+            const regionList = REGION_PROVIDERS[state.region] || REGION_PROVIDERS.GB;
+            const selectedObjs = regionList.filter(p => state.selectedServices.includes(p.id));
+            if (selectedObjs.length === 0) return true;
+
+            const candidateProviders = [
+                ...(movie.flatrate_providers || []),
+                ...(state.includeRentals ? (movie.rent_providers || []) : [])
+            ];
+
+            if (candidateProviders.length === 0) return false;
+
+            return candidateProviders.some(cp => {
+                const cpName = (cp.provider_name || '').toLowerCase();
+                return selectedObjs.some(sel => sel.matches.some(m => cpName.includes(m)));
+            });
+        }
+
+        function filterDisplayedProviders(movie) {
+            const flatrate = movie.flatrate_providers || [];
+            if (!state.selectedServices || state.selectedServices.length === 0) return flatrate;
+            const regionList = REGION_PROVIDERS[state.region] || REGION_PROVIDERS.GB;
+            const selectedObjs = regionList.filter(p => state.selectedServices.includes(p.id));
+            const matching = flatrate.filter(cp => {
+                const cpName = (cp.provider_name || '').toLowerCase();
+                return selectedObjs.some(sel => sel.matches.some(m => cpName.includes(m)));
+            });
+            return matching.length > 0 ? matching : flatrate;
+        }
+
         async function enrichMoviesWithDetails(movies) {
             await Promise.all(movies.map(async (movie) => {
                 computeUnifiedScores(movie);
-                if (movie._enriched && movie._region === state.region) return;
+                if (movie._enriched && movie._region === state.region) {
+                    registerMovie(movie);
+                    return;
+                }
                 try {
                     const res = await fetch(`https://api.themoviedb.org/3/movie/${movie.id}?api_key=${TMDB_API_KEY}&append_to_response=watch/providers,credits`);
                     if (!res.ok) return;
@@ -547,10 +567,12 @@
                     }
                     const regData = data['watch/providers']?.results?.[state.region] || {};
                     movie.flatrate_providers = (regData.flatrate || []).map(p => ({
+                        provider_id: p.provider_id,
                         provider_name: p.provider_name,
                         logo_path: p.logo_path
                     }));
                     movie.rent_providers = (regData.rent || []).map(p => ({
+                        provider_id: p.provider_id,
                         provider_name: p.provider_name,
                         logo_path: p.logo_path
                     }));
@@ -559,6 +581,7 @@
                 } catch (e) {
                     // Keep base metadata on network error
                 }
+                registerMovie(movie);
             }));
         }
 
@@ -578,7 +601,7 @@
 
         let state = {
             region: 'GB',
-            selectedServices: [],
+            selectedServices: [], // empty = ALL SERVICES
             includeRentals: false,
             selectedGenres: ['ANY'],
             selectedRuntime: 'ANY',
@@ -623,10 +646,18 @@
         }
 
         function renderFilterButtons() {
-            // Services based on selected Region
+            // Services based on selected Region + Explicit ALL SERVICES toggle
             const svcContainer = document.getElementById('filter-services');
             const availableServices = REGION_PROVIDERS[state.region] || REGION_PROVIDERS.GB;
-            svcContainer.innerHTML = availableServices.map(s => {
+            const allActive = state.selectedServices.length === 0;
+
+            const allBtnHtml = `<button onclick="selectAllServices()" class="px-2.5 py-1 text-xs rounded border transition ${
+                allActive
+                ? 'border-neonPink bg-neonPink/20 text-neonPink font-bold shadow-neon-pink'
+                : 'border-gray-700 text-gray-300 hover:border-gray-500'
+            }">ALL SERVICES</button>`;
+
+            const serviceBtnsHtml = availableServices.map(s => {
                 const active = state.selectedServices.includes(s.id);
                 return `<button onclick="toggleService(${s.id})" class="px-2.5 py-1 text-xs rounded border transition ${
                     active 
@@ -634,6 +665,8 @@
                     : 'border-gray-700 text-gray-300 hover:border-gray-500'
                 }">${s.name}</button>`;
             }).join('');
+
+            svcContainer.innerHTML = allBtnHtml + serviceBtnsHtml;
 
             // Genres
             const genContainer = document.getElementById('filter-genres');
@@ -663,9 +696,14 @@
          ******************************************************************/
         function changeRegion(newRegion) {
             state.region = newRegion;
-            state.selectedServices = []; // Clear old country's channels
+            state.selectedServices = [];
             renderFilterButtons();
             executeDiscovery(true);
+        }
+
+        function selectAllServices() {
+            state.selectedServices = [];
+            renderFilterButtons();
         }
 
         function toggleService(id) {
@@ -758,6 +796,12 @@
         /******************************************************************
          * 5. DISCOVERY ENGINE (THE CORE LOGIC)
          ******************************************************************/
+        function getNormalizedTitleKey(movie) {
+            const t = (movie.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+            const y = movie.release_date ? movie.release_date.split('-')[0] : '';
+            return `${t}|${y}`;
+        }
+
         function isMovieExcluded(movie) {
             const mTitle = (movie.title || '').toLowerCase().trim();
             const mYear = movie.release_date ? movie.release_date.split('-')[0] : '';
@@ -782,19 +826,22 @@
             return false;
         }
 
-        async function fetchRogueChoice(excludeIdsSet) {
+        async function fetchRogueChoice(excludeIdsSet, excludeKeysSet) {
             try {
-                // Pick a high-rated film outside current genre/service constraints
                 const activeGenres = state.selectedGenres.filter(g => g !== 'ANY');
                 const randomPage = Math.floor(Math.random() * 5) + 1;
-                let url = `https://api.themoviedb.org/3/discover/movie?api_key=${TMDB_API_KEY}&watch_region=${state.region}&sort_by=vote_average.desc&vote_count.gte=1500&page=${randomPage}`;
+                let url = `https://api.themoviedb.org/3/discover/movie?api_key=${TMDB_API_KEY}&watch_region=${state.region}&with_watch_monetization_types=flatrate&sort_by=vote_average.desc&vote_count.gte=1500&page=${randomPage}`;
                 if (activeGenres.length > 0) {
                     url += `&without_genres=${activeGenres.join(',')}`;
                 }
                 const res = await fetch(url);
                 if (!res.ok) return null;
                 const data = await res.json();
-                const candidates = (data.results || []).filter(m => !isMovieExcluded(m) && !excludeIdsSet.has(m.id));
+                const candidates = (data.results || []).filter(m =>
+                    !isMovieExcluded(m) &&
+                    !excludeIdsSet.has(m.id) &&
+                    !excludeKeysSet.has(getNormalizedTitleKey(m))
+                );
                 if (candidates.length === 0) return null;
                 const pick = candidates[0];
                 pick.isRogue = true;
@@ -820,7 +867,7 @@
                 grid.innerHTML = `<div class="col-span-full text-center py-12 text-neonBlue animate-pulse">SCANNING VHS ARCHIVES (${state.region})...</div>`;
             }
 
-            // MODE B: REWATCHES (Filter locally from user's seenMovies list)
+            // MODE B: REWATCHES
             if (state.historyMode === 'rewatch') {
                 loadMoreBtn.classList.add('hidden');
                 let filteredSeen = state.seenMovies.filter(m => !state.notInterestedMovies.some(n => n.id === m.id));
@@ -835,16 +882,30 @@
 
                 const slice = filteredSeen.slice(0, 20);
                 await enrichMoviesWithDetails(slice);
-                slice.sort((a, b) => (b.scores?.unified || 0) - (a.scores?.unified || 0));
-                state.currentResults = slice;
-                meta.innerText = `SHOWING ${slice.length} OF ${filteredSeen.length} REWATCHES (SORTED BY RATING)`;
+                const providerFiltered = slice.filter(m => matchesSelectedProviders(m));
+                providerFiltered.sort((a, b) => (b.scores?.unified || 0) - (a.scores?.unified || 0));
+                state.currentResults = providerFiltered;
+                meta.innerText = `SHOWING ${providerFiltered.length} REWATCHES (SORTED BY RATING)`;
                 renderMovieGrid(state.currentResults, grid);
                 return;
             }
 
+            const seenIds = new Set(state.currentResults.map(m => m.id));
+            const seenKeys = new Set(state.currentResults.map(m => getNormalizedTitleKey(m)));
             let newlyFound = [];
 
-            // Check if "In the mood for something like..." seed is active
+            function addUniqueCandidate(movie) {
+                if (!movie || !movie.id) return;
+                if (seenIds.has(movie.id)) return;
+                const tKey = getNormalizedTitleKey(movie);
+                if (seenKeys.has(tKey)) return;
+                if (isMovieExcluded(movie)) return;
+                seenIds.add(movie.id);
+                seenKeys.add(tKey);
+                newlyFound.push(movie);
+            }
+
+            // 1. Mood / Vibe Seed
             if (moodInput) {
                 clearMoodBtn.classList.remove('hidden');
                 try {
@@ -855,14 +916,16 @@
                         moodStatus.innerText = `// MATCHING VIBES LIKE: "${seedMovie.title.toUpperCase()}" (${seedMovie.release_date ? seedMovie.release_date.split('-')[0] : 'N/A'})`;
                         moodStatus.classList.remove('hidden');
 
-                        const recRes = await fetch(`https://api.themoviedb.org/3/movie/${seedMovie.id}/recommendations?api_key=${TMDB_API_KEY}&page=${state.currentPage}`);
+                        const [recRes, simRes] = await Promise.all([
+                            fetch(`https://api.themoviedb.org/3/movie/${seedMovie.id}/recommendations?api_key=${TMDB_API_KEY}&page=${state.currentPage}`),
+                            fetch(`https://api.themoviedb.org/3/movie/${seedMovie.id}/similar?api_key=${TMDB_API_KEY}&page=${state.currentPage}`)
+                        ]);
                         const recData = await recRes.json();
-                        const simRes = await fetch(`https://api.themoviedb.org/3/movie/${seedMovie.id}/similar?api_key=${TMDB_API_KEY}&page=${state.currentPage}`);
                         const simData = await simRes.json();
 
-                        const combinedSeedResults = [...(recData.results || []), ...(simData.results || [])];
-                        newlyFound = combinedSeedResults.filter(m => !isMovieExcluded(m) && m.id !== seedMovie.id);
-                        state.currentPage++;
+                        [...(recData.results || []), ...(simData.results || [])].forEach(m => {
+                            if (m.id !== seedMovie.id) addUniqueCandidate(m);
+                        });
                     } else {
                         moodStatus.innerText = `// COULD NOT FIND "${moodInput.toUpperCase()}" — SHOWING STANDARD SHELF`;
                         moodStatus.classList.remove('hidden');
@@ -875,8 +938,7 @@
                 moodStatus.classList.add('hidden');
             }
 
-            // Taste Profile Weighting: Pull recommendations from 2 random 4★-5★ Letterboxd favorites
-            let tasteBoostIds = new Set();
+            // 2. Taste Profile Weighting (4★-5★ Letterboxd favorites)
             if (state.tasteFavorites.length > 0 && reset) {
                 const shuffledFavs = [...state.tasteFavorites].sort(() => Math.random() - 0.5).slice(0, 2);
                 for (const fav of shuffledFavs) {
@@ -887,22 +949,20 @@
                         if (match) {
                             const rRes = await fetch(`https://api.themoviedb.org/3/movie/${match.id}/recommendations?api_key=${TMDB_API_KEY}&page=1`);
                             const rData = await rRes.json();
-                            const validRecs = (rData.results || []).filter(m => !isMovieExcluded(m));
-                            validRecs.forEach(m => {
+                            (rData.results || []).slice(0, 8).forEach(m => {
                                 m.tasteMatch = true;
-                                tasteBoostIds.add(m.id);
+                                addUniqueCandidate(m);
                             });
-                            newlyFound = newlyFound.concat(validRecs.slice(0, 6));
                         }
                     } catch (e) {
-                        // Ignore individual seed lookup failures
+                        // Ignore individual lookup errors
                     }
                 }
             }
 
-            // Standard Discover Query if no mood results or to top up results
+            // 3. Standard Discover Query (Strictly constrained by selected watch_providers & region)
             let attempts = 0;
-            while (newlyFound.length < 15 && attempts < 6) {
+            while (newlyFound.length < 18 && attempts < 6) {
                 const url = buildTmdbDiscoverUrl(state.currentPage);
                 try {
                     const res = await fetch(url);
@@ -916,8 +976,7 @@
                     const results = data.results || [];
                     if (results.length === 0) break;
 
-                    const batch = results.filter(movie => !isMovieExcluded(movie));
-                    newlyFound = newlyFound.concat(batch);
+                    results.forEach(movie => addUniqueCandidate(movie));
                     state.currentPage++;
                     attempts++;
                 } catch (err) {
@@ -927,15 +986,26 @@
                 }
             }
 
-            // Deduplicate against what is already displayed on screen
-            const existingScreenIds = new Set(state.currentResults.map(m => m.id));
-            const uniqueAdditions = newlyFound.filter(m => !existingScreenIds.has(m.id));
-            
-            await enrichMoviesWithDetails(uniqueAdditions);
+            // Enrich all candidates with full watch providers, runtime, credits & scores
+            await enrichMoviesWithDetails(newlyFound);
 
-            state.currentResults = state.currentResults.concat(uniqueAdditions);
+            // Strictly enforce selected streaming services so nothing outside selected channels leaks in
+            const strictAdditions = newlyFound.filter(m => matchesSelectedProviders(m));
 
-            // Sort by combined average rating + taste boost (+0.4 bonus for matching 4★+ taste DNA)
+            state.currentResults = state.currentResults.concat(strictAdditions);
+
+            // Final deduplication pass on state.currentResults
+            const finalSeenIds = new Set();
+            const finalSeenKeys = new Set();
+            state.currentResults = state.currentResults.filter(m => {
+                const k = getNormalizedTitleKey(m);
+                if (finalSeenIds.has(m.id) || finalSeenKeys.has(k)) return false;
+                finalSeenIds.add(m.id);
+                finalSeenKeys.add(k);
+                return true;
+            });
+
+            // Sort by combined average rating + taste boost
             state.currentResults.sort((a, b) => {
                 const scoreA = (a.scores?.unified || 0) + (a.tasteMatch ? 0.4 : 0);
                 const scoreB = (b.scores?.unified || 0) + (b.tasteMatch ? 0.4 : 0);
@@ -944,8 +1014,7 @@
 
             // Fetch Rogue Choice on initial scan
             if (reset && state.historyMode !== 'rewatch') {
-                const resultIds = new Set(state.currentResults.map(m => m.id));
-                state.rogueMovie = await fetchRogueChoice(resultIds);
+                state.rogueMovie = await fetchRogueChoice(finalSeenIds, finalSeenKeys);
             }
 
             const labelMode = state.historyMode === 'unseen' ? 'UNSEEN TITLES' : 'TITLES';
@@ -997,11 +1066,13 @@
          * 6. RENDERING MOVIE CARDS & DETAIL MODAL
          ******************************************************************/
         function renderSingleMovieCard(movie, isRogue = false) {
+            registerMovie(movie);
             const seenIds = new Set(state.seenMovies.map(m => m.id));
             const isSeen = seenIds.has(movie.id);
             const year = movie.release_date ? movie.release_date.split('-')[0] : 'N/A';
             const runtimeText = formatRuntime(movie.runtime);
             const scores = movie.scores || computeUnifiedScores(movie);
+            const safeTitle = escapeHtml(movie.title);
             const fallbackPoster = `https://placehold.co/500x750/0d0d12/ff2a85?text=${encodeURIComponent(movie.title)}`;
             const poster = movie.poster_path 
                 ? `${IMG_BASE}${movie.poster_path}` 
@@ -1009,36 +1080,17 @@
 
             const primaryGenre = movie.primary_genre || (movie.genre_ids && movie.genre_ids.length > 0 ? TMDB_GENRE_NAMES[movie.genre_ids[0]] : '') || 'Film';
 
-            // Platform badge(s) with favicons + 3-letter codes
+            // Larger standalone favicons on black base (prioritizing selected service if filtered)
             let platformHtml = '';
-            const flatrate = movie.flatrate_providers || [];
+            const flatrate = isRogue ? (movie.flatrate_providers || []) : filterDisplayedProviders(movie);
             const rent = movie.rent_providers || [];
             if (flatrate.length > 0) {
-                platformHtml = flatrate.slice(0, 2).map(p => getProviderBadgeHtml(p, false)).join(' ');
+                platformHtml = flatrate.slice(0, 3).map(p => getProviderBadgeHtml(p, false)).join('');
             } else if (state.includeRentals && rent.length > 0) {
                 platformHtml = getProviderBadgeHtml(rent[0], true);
             } else if (rent.length > 0) {
-                platformHtml = `<span class="text-[10px] px-1.5 py-0.5 rounded border border-gray-700 text-gray-400 leading-none">RNT</span>`;
+                platformHtml = `<span class="inline-flex items-center justify-center h-6 px-1.5 rounded bg-black border border-gray-700 text-[10px] font-bold text-gray-400">RENT</span>`;
             }
-
-            const movieDataStr = encodeURIComponent(JSON.stringify({
-                id: movie.id,
-                title: movie.title,
-                poster_path: movie.poster_path,
-                release_date: movie.release_date,
-                vote_average: movie.vote_average,
-                vote_count: movie.vote_count || 0,
-                genre_ids: movie.genre_ids || [],
-                overview: movie.overview || "",
-                runtime: movie.runtime || 0,
-                imdb_id: movie.imdb_id || "",
-                director: movie.director || "",
-                cast: movie.cast || [],
-                primary_genre: primaryGenre,
-                flatrate_providers: flatrate,
-                rent_providers: rent,
-                scores: scores
-            }));
 
             const cardBorderClass = isRogue 
                 ? 'border-2 border-rogueRed shadow-neon-red bg-red-950/15' 
@@ -1050,8 +1102,8 @@
                 <div class="bg-rogueRed text-white text-[10px] font-black tracking-widest uppercase text-center py-1 px-2">
                     ★ ROGUE CHOICE // OUTSIDE FILTERS
                 </div>` : ''}
-                <div onclick="openDetailModal('${movieDataStr}')" class="relative aspect-[2/3] bg-black overflow-hidden cursor-pointer">
-                    <img src="${poster}" alt="${movie.title}" onerror="this.onerror=null;this.src='${fallbackPoster}';" loading="lazy" class="w-full h-full object-cover">
+                <div onclick="openDetailById(${movie.id})" class="relative aspect-[2/3] bg-black overflow-hidden cursor-pointer">
+                    <img src="${poster}" alt="${safeTitle}" onerror="this.onerror=null;this.src='${fallbackPoster}';" loading="lazy" class="w-full h-full object-cover">
                     <div title="Unified Avg Score (IMDb + RT + Letterboxd)" class="absolute top-2 right-2 bg-black/90 border border-neonYellow text-neonYellow text-xs font-black px-1.5 py-0.5 rounded">
                         ★ ${scores.unified}
                     </div>
@@ -1066,28 +1118,28 @@
 
                 <div class="p-3 flex-grow flex flex-col justify-between gap-2">
                     <div>
-                        <h4 onclick="openDetailModal('${movieDataStr}')" class="font-bold text-sm text-white line-clamp-2 mb-2 group-hover:text-neonBlue transition cursor-pointer" title="${movie.title}">
-                            ${movie.title}
+                        <h4 onclick="openDetailById(${movie.id})" class="font-bold text-sm text-white line-clamp-2 mb-2 group-hover:text-neonBlue transition cursor-pointer" title="${safeTitle}">
+                            ${safeTitle}
                         </h4>
 
-                        <!-- Platform Favicon/Badge + Main Genre -->
-                        <div class="flex items-center justify-between gap-1.5 flex-wrap">
-                            <div class="flex items-center gap-1.5 flex-wrap">
+                        <!-- Larger Service Favicon(s) + Main Genre -->
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <div class="flex items-center gap-1.5">
                                 ${platformHtml}
-                                <span class="text-xs text-gray-400 truncate max-w-[110px]">${primaryGenre}</span>
                             </div>
+                            <span class="text-xs text-gray-400 truncate max-w-[115px]">${escapeHtml(primaryGenre)}</span>
                         </div>
                     </div>
 
                     <div class="pt-2 border-t border-gray-800/80 grid grid-cols-2 gap-1.5">
-                        <button onclick="markAsSeen('${movieDataStr}')" class="py-1.5 px-1.5 rounded text-[11px] font-bold border transition ${
+                        <button onclick="markAsSeenById(${movie.id})" class="py-1.5 px-1.5 rounded text-[11px] font-bold border transition ${
                             isSeen 
                             ? 'border-neonPink bg-neonPink text-black' 
                             : 'border-gray-700 text-gray-300 hover:border-neonPink hover:text-neonPink'
                         }">
                             ${isSeen ? '✓ SEEN' : 'SEEN'}
                         </button>
-                        <button onclick="markNotInterested('${movieDataStr}')" class="py-1.5 px-1.5 rounded text-[11px] font-bold border border-gray-700 text-gray-400 hover:border-rogueRed hover:text-rogueRed transition" title="Never suggest this film again">
+                        <button onclick="markNotInterestedById(${movie.id})" class="py-1.5 px-1.5 rounded text-[11px] font-bold border border-gray-700 text-gray-400 hover:border-rogueRed hover:text-rogueRed transition" title="Never suggest this film again">
                             NOT INTERESTED
                         </button>
                     </div>
@@ -1100,7 +1152,7 @@
                 containerElement.innerHTML = `
                     <div class="col-span-full border border-gray-800 rounded-lg p-8 text-center">
                         <p class="text-neonPink font-bold mb-2">NO TAPES FOUND ON THIS SHELF</p>
-                        <p class="text-xs text-gray-400">Try unchecking a streaming channel, toggling rentals ON, or broadening your runtime filter.</p>
+                        <p class="text-xs text-gray-400">Try selecting "ALL SERVICES", toggling rentals ON, or broadening your runtime filter.</p>
                     </div>`;
                 return;
             }
@@ -1113,17 +1165,32 @@
             containerElement.innerHTML = html;
         }
 
-        async function openDetailModal(encodedMovie) {
-            const movie = JSON.parse(decodeURIComponent(encodedMovie));
+        async function openDetailById(movieId) {
+            let movie = movieRegistry.get(movieId)
+                || state.currentResults.find(m => m.id === movieId)
+                || (state.rogueMovie && state.rogueMovie.id === movieId ? state.rogueMovie : null)
+                || state.seenMovies.find(m => m.id === movieId);
+
+            if (!movie) {
+                try {
+                    const res = await fetch(`https://api.themoviedb.org/3/movie/${movieId}?api_key=${TMDB_API_KEY}`);
+                    if (res.ok) movie = await res.json();
+                } catch (e) {
+                    return;
+                }
+            }
+            if (!movie) return;
+
             const modal = document.getElementById('movie-detail-modal');
             const content = document.getElementById('movie-detail-content');
             modal.classList.remove('hidden');
+            content.innerHTML = `<div class="py-12 text-center text-neonBlue animate-pulse text-sm">LOADING TAPE METADATA...</div>`;
 
-            // Ensure full credits & provider details are loaded
             await enrichMoviesWithDetails([movie]);
             const scores = movie.scores || computeUnifiedScores(movie);
             const year = movie.release_date ? movie.release_date.split('-')[0] : 'N/A';
             const runtimeText = formatRuntime(movie.runtime) || 'Unknown runtime';
+            const safeTitle = escapeHtml(movie.title);
             const poster = movie.poster_path 
                 ? `${IMG_BASE}${movie.poster_path}` 
                 : `https://placehold.co/500x750/0d0d12/ff2a85?text=${encodeURIComponent(movie.title)}`;
@@ -1131,9 +1198,9 @@
             const flatrate = movie.flatrate_providers || [];
             const rent = movie.rent_providers || [];
             const watchHtml = flatrate.length > 0
-                ? flatrate.map(p => getProviderBadgeHtml(p, false)).join(' ')
+                ? flatrate.map(p => `<div class="inline-flex items-center gap-1.5 bg-black border border-gray-700 rounded px-2 py-1 text-xs text-white">${getProviderBadgeHtml(p, false)}<span>${escapeHtml(p.provider_name)}</span></div>`).join(' ')
                 : (rent.length > 0
-                    ? rent.slice(0, 4).map(p => getProviderBadgeHtml(p, true)).join(' ')
+                    ? rent.slice(0, 4).map(p => `<div class="inline-flex items-center gap-1.5 bg-black border border-gray-700 rounded px-2 py-1 text-xs text-gray-300">${getProviderBadgeHtml(p, true)}<span>Rent: ${escapeHtml(p.provider_name)}</span></div>`).join(' ')
                     : `<span class="text-xs text-gray-400">Not currently on subscription in ${state.region}</span>`);
 
             const imdbUrl = movie.imdb_id 
@@ -1142,12 +1209,10 @@
             const lbUrl = `https://letterboxd.com/search/${encodeURIComponent(movie.title + ' ' + year)}/`;
             const rtUrl = `https://www.rottentomatoes.com/search?search=${encodeURIComponent(movie.title)}`;
 
-            const updatedEncoded = encodeURIComponent(JSON.stringify(movie));
-
             content.innerHTML = `
                 <div class="flex flex-col sm:flex-row gap-6">
                     <div class="w-full sm:w-56 flex-shrink-0">
-                        <img src="${poster}" alt="${movie.title}" class="w-full rounded-lg border border-gray-700 object-cover aspect-[2/3]">
+                        <img src="${poster}" alt="${safeTitle}" class="w-full rounded-lg border border-gray-700 object-cover aspect-[2/3]">
                     </div>
                     <div class="flex-grow flex flex-col justify-between gap-4">
                         <div>
@@ -1156,9 +1221,9 @@
                                 <span>•</span>
                                 <span>${runtimeText}</span>
                                 <span>•</span>
-                                <span>${(movie.all_genres || [movie.primary_genre || 'Film']).join(', ')}</span>
+                                <span>${escapeHtml((movie.all_genres || [movie.primary_genre || 'Film']).join(', '))}</span>
                             </div>
-                            <h2 class="text-2xl sm:text-3xl font-black text-white mb-3">${movie.title}</h2>
+                            <h2 class="text-2xl sm:text-3xl font-black text-white mb-3">${safeTitle}</h2>
 
                             <!-- 3-Source Score Breakdown + Unified Average -->
                             <div class="grid grid-cols-4 gap-2 mb-4 bg-black/70 border border-gray-800 rounded-lg p-3 text-center">
@@ -1181,12 +1246,12 @@
                             </div>
 
                             <p class="text-xs sm:text-sm text-gray-300 leading-relaxed mb-4">
-                                ${movie.overview || 'No synopsis available for this tape.'}
+                                ${escapeHtml(movie.overview || 'No synopsis available for this tape.')}
                             </p>
 
                             <div class="space-y-1.5 text-xs mb-4">
-                                <div><span class="text-neonPink font-bold uppercase">Director:</span> <span class="text-white">${movie.director || 'Unknown'}</span></div>
-                                <div><span class="text-neonBlue font-bold uppercase">Stars:</span> <span class="text-gray-200">${(movie.cast && movie.cast.length > 0) ? movie.cast.join(', ') : 'Cast unavailable'}</span></div>
+                                <div><span class="text-neonPink font-bold uppercase">Director:</span> <span class="text-white">${escapeHtml(movie.director || 'Unknown')}</span></div>
+                                <div><span class="text-neonBlue font-bold uppercase">Stars:</span> <span class="text-gray-200">${escapeHtml((movie.cast && movie.cast.length > 0) ? movie.cast.join(', ') : 'Cast unavailable')}</span></div>
                             </div>
 
                             <div>
@@ -1202,10 +1267,10 @@
                                 <a href="${rtUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded border border-red-600/70 text-red-400 hover:bg-red-500 hover:text-black transition">Rotten Tomatoes ↗</a>
                             </div>
                             <div class="flex gap-2">
-                                <button onclick="markAsSeen('${updatedEncoded}'); closeDetailModal();" class="px-3 py-1.5 rounded bg-neonPink text-black font-bold text-xs hover:bg-pink-400 transition">
+                                <button onclick="markAsSeenById(${movie.id}); closeDetailModal();" class="px-3 py-1.5 rounded bg-neonPink text-black font-bold text-xs hover:bg-pink-400 transition">
                                     ✓ SEEN
                                 </button>
-                                <button onclick="markNotInterested('${updatedEncoded}'); closeDetailModal();" class="px-3 py-1.5 rounded border border-rogueRed text-rogueRed font-bold text-xs hover:bg-rogueRed hover:text-white transition">
+                                <button onclick="markNotInterestedById(${movie.id}); closeDetailModal();" class="px-3 py-1.5 rounded border border-rogueRed text-rogueRed font-bold text-xs hover:bg-rogueRed hover:text-white transition">
                                     NOT INTERESTED
                                 </button>
                             </div>
@@ -1222,15 +1287,27 @@
         /******************************************************************
          * 7. USER LIBRARY ACTIONS (SEEN & NOT INTERESTED)
          ******************************************************************/
-        function markAsSeen(encodedMovie) {
-            const movie = JSON.parse(decodeURIComponent(encodedMovie));
-            const exists = state.seenMovies.some(m => m.id === movie.id);
+        function markAsSeenById(movieId) {
+            const movie = movieRegistry.get(movieId)
+                || state.currentResults.find(m => m.id === movieId)
+                || (state.rogueMovie && state.rogueMovie.id === movieId ? state.rogueMovie : null)
+                || state.seenMovies.find(m => m.id === movieId);
+            if (!movie) return;
 
+            const exists = state.seenMovies.some(m => m.id === movie.id);
             if (exists) {
                 state.seenMovies = state.seenMovies.filter(m => m.id !== movie.id);
                 showBanner(`Removed "${movie.title}" from Seen Log.`);
             } else {
-                state.seenMovies.unshift(movie);
+                state.seenMovies.unshift({
+                    id: movie.id,
+                    title: movie.title,
+                    poster_path: movie.poster_path,
+                    release_date: movie.release_date,
+                    vote_average: movie.vote_average,
+                    genre_ids: movie.genre_ids || [],
+                    overview: movie.overview || ""
+                });
                 showBanner(`Logged "${movie.title}" as SEEN.`);
             }
 
@@ -1238,8 +1315,12 @@
             refreshActiveViews();
         }
 
-        function markNotInterested(encodedMovie) {
-            const movie = JSON.parse(decodeURIComponent(encodedMovie));
+        function markNotInterestedById(movieId) {
+            const movie = movieRegistry.get(movieId)
+                || state.currentResults.find(m => m.id === movieId)
+                || (state.rogueMovie && state.rogueMovie.id === movieId ? state.rogueMovie : null);
+            if (!movie) return;
+
             if (!state.notInterestedMovies.some(m => m.id === movie.id)) {
                 state.notInterestedMovies.unshift({
                     id: movie.id,
@@ -1296,7 +1377,6 @@
                         showBanner(`"${match.title}" is already in your Seen Log.`);
                     }
                 } else {
-                    // Fallback custom entry if not found on TMDB
                     state.seenMovies.unshift({
                         id: Date.now(),
                         title: query,
@@ -1335,12 +1415,12 @@
                 const year = m.release_date ? m.release_date.split('-')[0] : '----';
                 const badge = m._tag === 'NOT INTERESTED'
                     ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-rogueRed/20 border border-rogueRed text-rogueRed ml-2 font-bold">NOT INTERESTED</span>`
-                    : (m.watched_date ? `<span class="text-gray-500 ml-2">[Logged: ${m.watched_date}]</span>` : '');
+                    : (m.watched_date ? `<span class="text-gray-500 ml-2">[Logged: ${escapeHtml(m.watched_date)}]</span>` : '');
                 return `
                 <div class="px-4 py-2.5 flex justify-between items-center hover:bg-white/5 transition text-xs sm:text-sm">
                     <div>
                         <span class="text-neonPink font-bold mr-2">${year}</span>
-                        <span class="text-white font-semibold">${m.title}</span>
+                        <span class="text-white font-semibold">${escapeHtml(m.title)}</span>
                         ${badge}
                     </div>
                     <button onclick="removeSeenById(${m.id})" class="text-xs text-gray-500 hover:text-neonPink px-2 py-1 rounded border border-transparent hover:border-neonPink/50 transition">
@@ -1391,22 +1471,22 @@
             const content = document.getElementById('winner-content');
 
             content.innerHTML = shuffled.map((movie, idx) => {
+                registerMovie(movie);
                 const year = movie.release_date ? movie.release_date.split('-')[0] : 'N/A';
                 const scores = movie.scores || computeUnifiedScores(movie);
+                const safeTitle = escapeHtml(movie.title);
                 const fallbackPoster = `https://placehold.co/500x750/0d0d12/ff2a85?text=${encodeURIComponent(movie.title)}`;
                 const poster = movie.poster_path ? `${IMG_BASE}${movie.poster_path}` : fallbackPoster;
-                const flatrate = movie.flatrate_providers || [];
+                const flatrate = filterDisplayedProviders(movie);
                 const rent = movie.rent_providers || [];
                 const badgeHtml = flatrate.length > 0
-                    ? flatrate.slice(0, 2).map(p => getProviderBadgeHtml(p, false)).join(' ')
+                    ? flatrate.slice(0, 3).map(p => getProviderBadgeHtml(p, false)).join('')
                     : (rent.length > 0 ? getProviderBadgeHtml(rent[0], true) : `<span class="text-[10px] text-gray-400">${state.region}</span>`);
-
-                const movieDataStr = encodeURIComponent(JSON.stringify(movie));
 
                 return `
                 <div class="bg-black border border-gray-800 hover:border-neonYellow rounded-lg overflow-hidden flex flex-col justify-between transition">
-                    <div onclick="closeWinnerModal(); openDetailModal('${movieDataStr}')" class="relative aspect-[2/3] bg-vhsCard cursor-pointer">
-                        <img src="${poster}" alt="${movie.title}" onerror="this.onerror=null;this.src='${fallbackPoster}';" class="w-full h-full object-cover">
+                    <div onclick="closeWinnerModal(); openDetailById(${movie.id})" class="relative aspect-[2/3] bg-vhsCard cursor-pointer">
+                        <img src="${poster}" alt="${safeTitle}" onerror="this.onerror=null;this.src='${fallbackPoster}';" class="w-full h-full object-cover">
                         <div class="absolute top-2 left-2 bg-neonYellow text-black text-[10px] font-black px-1.5 py-0.5 rounded">
                             #${idx + 1}
                         </div>
@@ -1416,12 +1496,12 @@
                     </div>
                     <div class="p-3 flex flex-col justify-between flex-grow gap-2">
                         <div>
-                            <h4 onclick="closeWinnerModal(); openDetailModal('${movieDataStr}')" class="font-bold text-xs sm:text-sm text-white line-clamp-2 cursor-pointer hover:text-neonYellow mb-1">
-                                ${movie.title} <span class="text-gray-400 font-normal">(${year})</span>
+                            <h4 onclick="closeWinnerModal(); openDetailById(${movie.id})" class="font-bold text-xs sm:text-sm text-white line-clamp-2 cursor-pointer hover:text-neonYellow mb-1">
+                                ${safeTitle} <span class="text-gray-400 font-normal">(${year})</span>
                             </h4>
-                            <div class="flex flex-wrap gap-1 mt-1">${badgeHtml}</div>
+                            <div class="flex flex-wrap gap-1.5 mt-1">${badgeHtml}</div>
                         </div>
-                        <button onclick="closeWinnerModal(); openDetailModal('${movieDataStr}')" class="w-full py-1.5 rounded bg-neonYellow text-black font-black text-[11px] hover:bg-yellow-300 transition">
+                        <button onclick="closeWinnerModal(); openDetailById(${movie.id})" class="w-full py-1.5 rounded bg-neonYellow text-black font-black text-[11px] hover:bg-yellow-300 transition">
                             INSPECT TAPE &gt;&gt;
                         </button>
                     </div>
